@@ -1,4 +1,6 @@
-import { mkdir, rm, stat, writeFile } from "node:fs/promises";
+import { once } from "node:events";
+import { createWriteStream } from "node:fs";
+import { mkdir, rm, stat } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { confirm, input, select } from "@inquirer/prompts";
@@ -102,7 +104,12 @@ export async function downloadNginx(version: string): Promise<string> {
   if (!response.ok) {
     throw new Error(`下载失败：${response.status} ${response.statusText}`);
   }
-  await writeFile(zipPath, Buffer.from(await response.arrayBuffer()));
+  try {
+    await saveWithProgress(response, zipPath);
+  } catch (error) {
+    await rm(zipPath, { force: true });
+    throw error;
+  }
 
   const parent = path.dirname(nginxHome);
   await mkdir(parent, { recursive: true });
@@ -126,6 +133,50 @@ export async function downloadNginx(version: string): Promise<string> {
 
 export function nginxHomeFor(version: string): string {
   return path.join(os.homedir(), ".yn-php-dev", "nginx", `nginx-${version}`);
+}
+
+async function saveWithProgress(response: Response, file: string): Promise<void> {
+  const body = response.body;
+  if (!body) throw new Error("下载失败：响应没有内容");
+  const total = Number(response.headers.get("content-length") ?? 0);
+  const reader = body.getReader();
+  const stream = createWriteStream(file);
+  let received = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      received += value.byteLength;
+      if (!stream.write(Buffer.from(value))) await once(stream, "drain");
+      renderDownload(received, total);
+    }
+    stream.end();
+    await once(stream, "finish");
+    renderDownload(total > 0 ? total : received, total);
+    process.stdout.write("\n");
+  } catch (error) {
+    stream.destroy();
+    throw error;
+  }
+}
+
+function renderDownload(received: number, total: number): void {
+  const width = 24;
+  if (total > 0) {
+    const ratio = Math.min(1, received / total);
+    const filled = Math.round(ratio * width);
+    const bar = `${"=".repeat(filled)}${"-".repeat(width - filled)}`;
+    const percent = String(Math.floor(ratio * 100)).padStart(3);
+    process.stdout.write(`\r${percent}% [${bar}]  ${formatSize(received)} / ${formatSize(total)}`);
+    return;
+  }
+  process.stdout.write(`\r已下载 ${formatSize(received)}`);
+}
+
+function formatSize(bytes: number): string {
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
 function escapePs(value: string): string {
