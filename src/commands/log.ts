@@ -8,7 +8,7 @@ export async function log(): Promise<void> {
   assertWindows();
   const config = await loadConfig();
   if (!config) {
-    throw new Error("还没有配置。请先执行 yn-php-dev create");
+    throw new Error("还没有配置。请先执行 php-dev create");
   }
 
   const file = path.join(config.nginxDir, "logs", "error.log");

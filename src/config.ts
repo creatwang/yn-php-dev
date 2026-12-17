@@ -37,12 +37,12 @@ export async function loadConfig(): Promise<AppConfig | null> {
   try {
     data = JSON.parse(raw);
   } catch {
-    throw new Error(`配置文件不是合法的 JSON：${file}\n请重新执行 yn-php-dev create`);
+    throw new Error(`配置文件不是合法的 JSON：${file}\n请重新执行 php-dev create`);
   }
 
   const parsed = configSchema.safeParse(data);
   if (!parsed.success) {
-    throw new Error(`配置文件缺少必要字段：${file}\n请重新执行 yn-php-dev create`);
+    throw new Error(`配置文件缺少必要字段：${file}\n请重新执行 php-dev create`);
   }
   return parsed.data;
 }

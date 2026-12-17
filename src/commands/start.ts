@@ -16,7 +16,7 @@ export async function start(): Promise<void> {
   assertWindows();
   const config = await loadConfig();
   if (!config) {
-    throw new Error("还没有配置。请先执行 yn-php-dev create");
+    throw new Error("还没有配置。请先执行 php-dev create");
   }
 
   let name: string;
@@ -41,7 +41,7 @@ export async function start(): Promise<void> {
     await updateSiteRoot(config.nginxDir, project.publicDir);
   } catch (error) {
     if (isMissing(error)) {
-      throw new Error("还没有写入 Nginx 站点。请执行 yn-php-dev create，并确认写入。");
+      throw new Error("还没有写入 Nginx 站点。请执行 php-dev create，并确认写入。");
     }
     throw error;
   }

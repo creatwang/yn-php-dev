@@ -10,7 +10,7 @@
 | 运行时 | Node.js 20 |
 | 包管理 | pnpm |
 | 模块 | ESM |
-| 发布形态 | npm 包 `yn-php-dev`，`bin` 指向编译后的入口 |
+| 发布形态 | npm 包 `yn-php-dev`，终端命令 `php-dev` |
 
 TypeScript 用来约束配置文件的结构。Node 20 自带稳定的 `fetch` 以外，主要用 `node:child_process`、`node:fs`、`node:readline` 这一层，不需要额外运行时。pnpm 和全局安装方式一致：`pnpm add -g yn-php-dev`。
 
@@ -19,12 +19,12 @@ TypeScript 用来约束配置文件的结构。Node 20 自带稳定的 `fetch` �
 ```json
 {
   "bin": {
-    "yn-php-dev": "./dist/cli.js"
+    "php-dev": "./dist/cli.js"
   }
 }
 ```
 
-入口文件首行是 `#!/usr/bin/env node`。Windows 上 pnpm 会据此生成 `yn-php-dev.cmd`，全局安装后可直接执行。
+入口文件首行是 `#!/usr/bin/env node`。Windows 上 pnpm 会据此生成 `php-dev.cmd`，全局安装后可直接执行。
 
 ## 命令和交互
 

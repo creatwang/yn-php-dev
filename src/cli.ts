@@ -18,7 +18,7 @@ const packageJson = JSON.parse(
 
 const program = new Command();
 program
-  .name("yn-php-dev")
+  .name("php-dev")
   .description("用 Nginx 和 php-cgi 切换本地 PHP 项目")
   .version(packageJson.version, "-v, --version", "打印版本号");
 

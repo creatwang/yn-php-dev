@@ -24,7 +24,7 @@ export async function init(): Promise<void> {
   console.log(`Nginx 目录：${nginxDir}`);
   await configureAfterNginx(nginxDir, {
     nginxVersion: version,
-    retryCommand: "yn-php-dev init",
+    retryCommand: "php-dev init",
   });
 }
 

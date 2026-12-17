@@ -21,10 +21,10 @@ pnpm build
 pnpm add -g .
 ```
 
-安装后可以在任意目录执行 `yn-php-dev`。查看版本：
+安装后可以在任意目录执行 `php-dev`。查看版本：
 
 ```powershell
-yn-php-dev -v
+php-dev -v
 ```
 
 ## 初始化
@@ -32,7 +32,7 @@ yn-php-dev -v
 没有现成的 Nginx 时用这个命令。它会先停掉工具启动的 Nginx 和 `php-cgi`，删掉以前下载的 Nginx 目录，再用上下键选择一个稳定版。下载完成后直接进入项目和域名配置，不用填 Nginx 目录，也不用手写版本号。
 
 ```powershell
-yn-php-dev init
+php-dev init
 ```
 
 文件放在 `%USERPROFILE%\.yn-php-dev\nginx\nginx-版本号`。每次执行 `init` 都会重新下载。
@@ -40,7 +40,7 @@ yn-php-dev init
 已经初始化过、想改项目、域名、PHP 路径或 Nginx 版本时：
 
 ```powershell
-yn-php-dev update
+php-dev update
 ```
 
 版本号直接回车表示继续用现在这一份。改了版本号会重新下载，并改用新的目录。
@@ -48,7 +48,7 @@ yn-php-dev update
 ## 配置
 
 ```powershell
-yn-php-dev create
+php-dev create
 ```
 
 按提示输入：
@@ -74,9 +74,9 @@ yn-php-dev create
 ## 启动和停止
 
 ```powershell
-yn-php-dev start
-yn-php-dev log
-yn-php-dev stop
+php-dev start
+php-dev log
+php-dev stop
 ```
 
 `start` 用上下箭头选择项目，把站点 `root` 改成该项目的 `public` 目录，然后启动或重新加载 Nginx，并在 `127.0.0.1:9000` 启动 `php-cgi.exe`。启动成功后留在当前窗口，打印端口、虚拟域名、局域网 IP、对外 IP 和 localhost，并只跟着刷该项目的 `storage\logs\laravel.log`。按 `Ctrl+C` 会同时停掉 Nginx 和 `php-cgi.exe`。

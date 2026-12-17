@@ -12,15 +12,15 @@
 pnpm add -g yn-php-dev
 ```
 
-之后直接执行 `yn-php-dev`。还没全局安装时，用 `npx yn-php-dev`。
+包名仍是 `yn-php-dev`，终端命令是 `php-dev`。还没全局安装时，用 `npx yn-php-dev`。
 
-不提供 `npx php create`。`php` 会和本机的 `php.exe` 重名，终端里分不清调用的是哪一个。三个子命令都挂在 `yn-php-dev` 下：
+不提供 `npx php create`。`php` 会和本机的 `php.exe` 重名，终端里分不清调用的是哪一个。子命令都挂在 `php-dev` 下：
 
 | 命令 | 作用 |
 | --- | --- |
-| `yn-php-dev create` | 第一次配置，并写入 Nginx |
-| `yn-php-dev start` | 用上下箭头选一个项目并启动 |
-| `yn-php-dev stop` | 停掉本工具启动的 Nginx 和 `php-cgi.exe` |
+| `php-dev create` | 第一次配置，并写入 Nginx |
+| `php-dev start` | 用上下箭头选一个项目并启动 |
+| `php-dev stop` | 停掉本工具启动的 Nginx 和 `php-cgi.exe` |
 
 ## 用户是谁
 
@@ -30,7 +30,7 @@ pnpm add -g yn-php-dev
 
 ## create
 
-`yn-php-dev create` 按顺序询问。必填项空着不能进入下一步。
+`php-dev create` 按顺序询问。必填项空着不能进入下一步。
 
 ### 1. Nginx 目录（必填）
 
@@ -137,7 +137,7 @@ server {
 ## start
 
 ```text
-yn-php-dev start
+php-dev start
 ```
 
 还没成功执行过 create 时，提示先执行 create，然后退出。
@@ -158,7 +158,7 @@ PhpStorm 没开监听时，Xdebug 会等待大约 200 毫秒后继续执行页�
 ## stop
 
 ```text
-yn-php-dev stop
+php-dev stop
 ```
 
 停掉本工具启动的这两样：
