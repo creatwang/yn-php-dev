@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { Command } from "commander";
 import pc from "picocolors";
 import { create } from "./commands/create.js";
@@ -6,11 +9,15 @@ import { cancelled } from "./commands/prompt.js";
 import { start } from "./commands/start.js";
 import { stop } from "./commands/stop.js";
 
+const packageJson = JSON.parse(
+  readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../package.json"), "utf8"),
+) as { version: string };
+
 const program = new Command();
 program
   .name("yn-php-dev")
   .description("用 Nginx 和 php-cgi 切换本地 PHP 项目")
-  .version("0.1.0");
+  .version(packageJson.version, "-v, --version", "打印版本号");
 
 program.command("create").description("配置 Nginx 目录、项目和域名").action(create);
 program.command("start").description("选择一个项目并启动").action(start);

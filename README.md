@@ -21,7 +21,11 @@ pnpm build
 pnpm add -g .
 ```
 
-安装后可以在任意目录执行 `yn-php-dev`。
+安装后可以在任意目录执行 `yn-php-dev`。查看版本：
+
+```powershell
+yn-php-dev -v
+```
 
 ## 配置
 
