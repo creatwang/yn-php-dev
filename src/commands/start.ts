@@ -86,9 +86,9 @@ function printReady(
   console.log(pc.green(`启动成功  ${name}`));
   console.log(`端口        ${httpPort}`);
   console.log(`虚拟域名    ${config.host ? siteUrl(config.host) : "未设置"}`);
-  console.log(`IP          ${lan.length > 0 ? lan.map((ip) => `http://${ip}`).join("  ") : "没有局域网地址"}`);
-  console.log(`对外 IP     ${externalIp === "获取失败" ? externalIp : `http://${externalIp}`}`);
-  console.log("localhost   http://localhost");
+  console.log(`IP          ${lan.length > 0 ? lan.map((ip) => `http://${ip}:${httpPort}`).join("  ") : "没有局域网地址"}`);
+  console.log(`对外 IP     ${externalIp === "获取失败" ? externalIp : `http://${externalIp}:${httpPort}`}`);
+  console.log(`localhost   http://localhost:${httpPort}`);
   console.log(`项目目录    ${toNginxPath(publicDir)}`);
 }
 
