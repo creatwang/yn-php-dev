@@ -138,6 +138,27 @@ export async function stopManaged(
   return notes;
 }
 
+export async function stopNginxUnder(rootDir: string): Promise<void> {
+  const prefix = rootDir.replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
+  const running = (await listNamedProcesses(["nginx.exe"])).filter((item) => {
+    const exe = item.exe.replace(/\\/g, "/").toLowerCase();
+    return exe.startsWith(`${prefix}/`);
+  });
+  const homes = new Set(running.map((item) => path.dirname(item.exe)));
+  for (const home of homes) {
+    await run(path.join(home, "nginx.exe"), ["-s", "quit"], home);
+  }
+  const gone = await waitFor(async () => {
+    const left = await listNamedProcesses(["nginx.exe"]);
+    return left.every((item) => !item.exe.replace(/\\/g, "/").toLowerCase().startsWith(`${prefix}/`));
+  }, 5000);
+  if (gone) return;
+  const left = (await listNamedProcesses(["nginx.exe"])).filter((item) =>
+    item.exe.replace(/\\/g, "/").toLowerCase().startsWith(`${prefix}/`),
+  );
+  for (const item of left) await killTree(item.pid);
+}
+
 export async function stillRunning(
   nginxDir: string,
   phpCgi: string,

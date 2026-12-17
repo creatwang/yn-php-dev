@@ -27,6 +27,24 @@ pnpm add -g .
 yn-php-dev -v
 ```
 
+## 初始化
+
+没有现成的 Nginx 时用这个命令。它会先停掉工具启动的 Nginx 和 `php-cgi`，删掉以前下载的 Nginx 目录，再用上下键选择一个稳定版。下载完成后直接进入项目和域名配置，不用填 Nginx 目录，也不用手写版本号。
+
+```powershell
+yn-php-dev init
+```
+
+文件放在 `%USERPROFILE%\.yn-php-dev\nginx\nginx-版本号`。每次执行 `init` 都会重新下载。
+
+已经初始化过、想改项目、域名、PHP 路径或 Nginx 版本时：
+
+```powershell
+yn-php-dev update
+```
+
+版本号直接回车表示继续用现在这一份。改了版本号会重新下载，并改用新的目录。
+
 ## 配置
 
 ```powershell

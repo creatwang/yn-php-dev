@@ -29,14 +29,25 @@ interface Check {
 
 export async function create(): Promise<void> {
   assertWindows();
-  const existing = await readExisting();
-  if (existing) console.log(pc.yellow(configExistsMessage()));
+  if (await readExisting()) console.log(pc.yellow(configExistsMessage()));
+  await configureAfterNginx(await askNginxDir());
+}
 
-  const nginxDir = await askNginxDir();
-  const projects = await askProjects();
-  const host = await askHost();
-  const phpCgi = await askPhpCgi();
-  const config: AppConfig = { nginxDir, phpCgi, host, projects };
+export async function configureAfterNginx(
+  nginxDir: string,
+  options: { nginxVersion?: string; defaults?: AppConfig; retryCommand?: string } = {},
+): Promise<void> {
+  const projects = await askProjects(options.defaults?.projects);
+  const host = await askHost(options.defaults?.host);
+  const phpCgi = await askPhpCgi(options.defaults?.phpCgi, Boolean(options.defaults));
+  const config: AppConfig = {
+    nginxDir,
+    phpCgi,
+    host,
+    projects,
+    ...(options.nginxVersion ? { nginxVersion: options.nginxVersion } : {}),
+  };
+  const retryCommand = options.retryCommand ?? "yn-php-dev create";
   const checks = await inspect(config);
   printChecks(checks);
 
@@ -55,7 +66,7 @@ export async function create(): Promise<void> {
   const blocking = checks.filter((item) => !item.ok && item.title !== "域名");
   if (blocking.length > 0) {
     console.log(pc.yellow("还有未通过的检查，已保存配置，但没有写入 Nginx。"));
-    console.log("改完后重新执行 yn-php-dev create。");
+    console.log(`改完后重新执行 ${retryCommand}。`);
     return;
   }
 
@@ -89,37 +100,56 @@ async function askNginxDir(): Promise<string> {
   }).then(clean);
 }
 
-async function askProjects(): Promise<Project[]> {
+async function askProjects(existing?: Project[]): Promise<Project[]> {
   const projects: Project[] = [];
-  do {
-    const name = await input({
-      message: "项目备注名（必填）",
-      validate: (value) => {
-        const next = value.trim();
-        if (!next) return "备注名不能为空";
-        if (projects.some((item) => item.name === next)) return "备注名已存在";
-        return true;
-      },
+  if (!existing?.length) return collectProjects(projects);
+
+  for (const current of existing) {
+    const keep = await confirm({
+      message: `保留项目「${current.name}」？`,
+      default: true,
     });
-    const publicDir = await input({
-      message: "public 目录（必填，里面要有 index.php）",
-      validate: (value) => validatePublicDir(clean(value)),
-    });
-    projects.push({ name: name.trim(), publicDir: clean(publicDir) });
-    console.log(`${name.trim()}  ${clean(publicDir)}`);
-  } while (
-    await confirm({
-      message: "继续添加下一个项目？",
-      default: false,
-    })
-  );
+    if (!keep) continue;
+    projects.push(await askOneProject(projects, current));
+  }
+  return collectProjects(projects);
+}
+
+async function collectProjects(projects: Project[]): Promise<Project[]> {
+  let adding = projects.length === 0;
+  while (adding || (await confirm({ message: "继续添加下一个项目？", default: false }))) {
+    projects.push(await askOneProject(projects));
+    adding = false;
+  }
   return projects;
 }
 
-async function askHost(): Promise<string> {
+async function askOneProject(projects: Project[], current?: Project): Promise<Project> {
+  const name = await input({
+    message: "项目备注名（必填）",
+    default: current?.name,
+    validate: (value) => {
+      const next = value.trim();
+      if (!next) return "备注名不能为空";
+      if (projects.some((item) => item.name === next)) return "备注名已存在";
+      return true;
+    },
+  });
+  const publicDir = await input({
+    message: "public 目录（必填，里面要有 index.php）",
+    default: current?.publicDir,
+    validate: (value) => validatePublicDir(clean(value)),
+  });
+  const project = { name: name.trim(), publicDir: clean(publicDir) };
+  console.log(`${project.name}  ${project.publicDir}`);
+  return project;
+}
+
+async function askHost(current?: string): Promise<string> {
   const host = clean(
     await input({
       message: "虚拟域名（可选，直接回车则使用 127.0.0.1）",
+      default: current,
       validate: (value) => {
         const next = clean(value);
         if (!next) return true;
@@ -143,13 +173,14 @@ async function askHost(): Promise<string> {
   return host;
 }
 
-async function askPhpCgi(): Promise<string> {
+async function askPhpCgi(current?: string, forceAsk = false): Promise<string> {
   const found = await findPhpCgi();
-  if (found && existsSync(found)) return found;
+  if (!forceAsk && found && existsSync(found)) return found;
+  if (!found && !current) console.log("PATH 里没有找到 php-cgi.exe。");
 
-  console.log("PATH 里没有找到 php-cgi.exe。");
   return input({
     message: "php-cgi.exe 完整路径（必填）",
+    default: current && existsSync(current) ? current : found ?? undefined,
     validate: (value) => {
       const file = resolvePhpCgi(clean(value));
       if (!file) return "请输入 php-cgi.exe 的路径";

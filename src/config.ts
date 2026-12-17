@@ -10,6 +10,7 @@ const projectSchema = z.object({
 
 export const configSchema = z.object({
   nginxDir: z.string().min(1),
+  nginxVersion: z.string().optional(),
   phpCgi: z.string().min(1),
   host: z.string(),
   projects: z.array(projectSchema).min(1),
