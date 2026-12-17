@@ -1,0 +1,75 @@
+# yn-php-dev
+
+在 Windows 上用一份 Nginx 和 `php-cgi.exe` 切换本地 PHP 项目。工具负责询问配置、写入 Nginx 站点、启动和停止进程。PHP 代码仍由 `php-cgi.exe` 执行，Xdebug 仍使用这份 PHP 自己的 `php.ini`。
+
+第一版只支持 Windows。
+
+## 环境
+
+- Node.js 20 或更高版本
+- pnpm
+- 已安装的 Nginx
+- 带 `php-cgi.exe` 的 PHP。断点调试需要这份 PHP 已经加载 Xdebug
+
+## 安装
+
+在本目录先编译：
+
+```powershell
+pnpm install
+pnpm build
+pnpm add -g .
+```
+
+安装后可以在任意目录执行 `yn-php-dev`。
+
+## 配置
+
+```powershell
+yn-php-dev create
+```
+
+按提示输入：
+
+1. Nginx 安装目录。目录里要有 `nginx.exe` 和 `conf\nginx.conf`。
+2. 项目备注名，以及 `public` 目录。该目录下要有 `index.php`。可以连续添加多个项目。
+3. 虚拟域名。直接回车则用 `http://127.0.0.1`，不需要改 hosts。
+
+问完后会先打印核对结果，确认后才写入 Nginx：
+
+- 站点文件：`<Nginx目录>\conf\yn-php-dev.conf`
+- 主配置里追加 `include yn-php-dev.conf;`
+- 没填域名时，Nginx 自带的 localhost 欢迎页会从 80 改到 8088
+
+工具不修改 hosts。使用域名时，需要自己用管理员身份加上：
+
+```text
+127.0.0.1 ya.test
+```
+
+配置保存在 `%USERPROFILE%\.yn-php-dev\config.json`。再次执行 `create` 会覆盖它。
+
+## 启动和停止
+
+```powershell
+yn-php-dev start
+yn-php-dev stop
+```
+
+`start` 用上下箭头选择项目，把站点 `root` 改成该项目的 `public` 目录，然后启动或重新加载 Nginx，并在 `127.0.0.1:9000` 启动 `php-cgi.exe`。
+
+`stop` 先让这份 Nginx 正常退出，再结束对应的 `php-cgi.exe`。80 或 9000 若被别的程序占用，只提示进程名，不强制结束。
+
+## 调试
+
+`php-cgi.exe` 启动时不加 `-n`，因此会加载它旁边的 `php.ini`。其中如果有：
+
+```ini
+xdebug.mode=debug
+xdebug.start_with_request=yes
+xdebug.client_port=9003
+```
+
+每个页面请求都会自动连接 PhpStorm。在 PhpStorm 里打开 **Start Listening for PHP Debug Connections**（工具栏电话筒），并在代码行号处打断点。
+
+PhpStorm 没在监听时，Xdebug 会等待大约 200 毫秒后继续打开页面，这不是启动失败。本工具不占用、也不关闭 9003 端口。

@@ -1,0 +1,327 @@
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { confirm, input } from "@inquirer/prompts";
+import pc from "picocolors";
+import {
+  configExistsMessage,
+  configPath,
+  loadConfig,
+  saveConfig,
+  type AppConfig,
+  type Project,
+} from "../config.js";
+import {
+  conflictingServerFiles,
+  defaultServerHoldsPort80,
+  nginxConf,
+  nginxExe,
+  syncNginx,
+} from "../nginx.js";
+import { findPhpCgi, listenersOnManagedPorts } from "../process.js";
+import { isForcedHttps, samePath, siteUrl } from "../text.js";
+import { assertWindows } from "../windows.js";
+
+interface Check {
+  title: string;
+  ok: boolean;
+  lines: string[];
+}
+
+export async function create(): Promise<void> {
+  assertWindows();
+  const existing = await readExisting();
+  if (existing) console.log(pc.yellow(configExistsMessage()));
+
+  const nginxDir = await askNginxDir();
+  const projects = await askProjects();
+  const host = await askHost();
+  const phpCgi = await askPhpCgi();
+  const config: AppConfig = { nginxDir, phpCgi, host, projects };
+  const checks = await inspect(config);
+  printChecks(checks);
+
+  const writeNginx = await confirm({
+    message: "以上是否正确，现在写入 Nginx 配置？",
+    default: checks.every((item) => item.ok),
+  });
+
+  await saveConfig(config);
+  if (!writeNginx) {
+    console.log(`配置已保存到 ${configPath()}`);
+    console.log("Nginx 没有改动。");
+    return;
+  }
+
+  const blocking = checks.filter((item) => !item.ok && item.title !== "域名");
+  if (blocking.length > 0) {
+    console.log(pc.yellow("还有未通过的检查，已保存配置，但没有写入 Nginx。"));
+    console.log("改完后重新执行 yn-php-dev create。");
+    return;
+  }
+
+  try {
+    await syncNginx(config);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.log(pc.red("Nginx 配置没有替换，已恢复原文件。"));
+    console.log(message.trim());
+    console.log(`配置已保存到 ${configPath()}`);
+    return;
+  }
+
+  console.log(pc.green("Nginx 配置已写入。"));
+  console.log(`站点文件：${path.join(nginxDir, "conf", "yn-php-dev.conf")}`);
+  console.log(`访问地址：${siteUrl(host)}`);
+  console.log("启动项目：yn-php-dev start");
+}
+
+async function askNginxDir(): Promise<string> {
+  return input({
+    message: "Nginx 目录（必填）",
+    validate: (value) => {
+      const dir = clean(value);
+      if (!dir) return "请输入 Nginx 安装目录";
+      if (!existsSync(dir)) return `目录不存在：${dir}`;
+      if (!existsSync(nginxExe(dir))) return `这里没有 nginx.exe：${dir}`;
+      if (!existsSync(nginxConf(dir))) return `这里没有 conf\\nginx.conf：${dir}`;
+      return true;
+    },
+  }).then(clean);
+}
+
+async function askProjects(): Promise<Project[]> {
+  const projects: Project[] = [];
+  do {
+    const name = await input({
+      message: "项目备注名（必填）",
+      validate: (value) => {
+        const next = value.trim();
+        if (!next) return "备注名不能为空";
+        if (projects.some((item) => item.name === next)) return "备注名已存在";
+        return true;
+      },
+    });
+    const publicDir = await input({
+      message: "public 目录（必填，里面要有 index.php）",
+      validate: (value) => validatePublicDir(clean(value)),
+    });
+    projects.push({ name: name.trim(), publicDir: clean(publicDir) });
+    console.log(`${name.trim()}  ${clean(publicDir)}`);
+  } while (
+    await confirm({
+      message: "继续添加下一个项目？",
+      default: false,
+    })
+  );
+  return projects;
+}
+
+async function askHost(): Promise<string> {
+  const host = clean(
+    await input({
+      message: "虚拟域名（可选，直接回车则使用 127.0.0.1）",
+      validate: (value) => {
+        const next = clean(value);
+        if (!next) return true;
+        if (!/^[a-z0-9.-]+$/i.test(next)) return "域名只能包含字母、数字、点和横线";
+        return true;
+      },
+    }),
+  );
+
+  if (!host) {
+    console.log("未设置域名，用 http://127.0.0.1 打开，不需要修改 hosts。");
+    return "";
+  }
+
+  console.log(`浏览器地址：http://${host}`);
+  console.log(`hosts 需要有这一行：127.0.0.1 ${host}`);
+  console.log("这一版不修改 hosts，写入需要管理员权限。");
+  if (isForcedHttps(host)) {
+    console.log(pc.yellow(`${host} 会被浏览器强制改成 HTTPS，当前只监听 80 端口，页面会打不开。`));
+  }
+  return host;
+}
+
+async function askPhpCgi(): Promise<string> {
+  const found = await findPhpCgi();
+  if (found && existsSync(found)) return found;
+
+  console.log("PATH 里没有找到 php-cgi.exe。");
+  return input({
+    message: "php-cgi.exe 完整路径（必填）",
+    validate: (value) => {
+      const file = resolvePhpCgi(clean(value));
+      if (!file) return "请输入 php-cgi.exe 的路径";
+      if (!existsSync(file)) return `文件不存在：${file}`;
+      return true;
+    },
+  }).then((value) => resolvePhpCgi(clean(value)) ?? clean(value));
+}
+
+async function inspect(config: AppConfig): Promise<Check[]> {
+  const checks: Check[] = [];
+  checks.push(inspectNginx(config.nginxDir));
+  checks.push(...config.projects.map(inspectProject));
+  checks.push(inspectHost(config));
+  checks.push(await inspectConflicts(config));
+  checks.push(inspectPhp(config.phpCgi));
+  checks.push(await inspectPorts(config));
+  return checks;
+}
+
+function inspectNginx(nginxDir: string): Check {
+  if (!existsSync(nginxExe(nginxDir)) || !existsSync(nginxConf(nginxDir))) {
+    return {
+      title: "Nginx 目录",
+      ok: false,
+      lines: ["路径错误。重新执行 create，或改配置里的 nginx 路径。", nginxDir],
+    };
+  }
+  return { title: "Nginx 目录", ok: true, lines: [nginxDir] };
+}
+
+function inspectProject(project: Project): Check {
+  const index = path.join(project.publicDir, "index.php");
+  if (!existsSync(index)) {
+    return {
+      title: `项目 ${project.name}`,
+      ok: false,
+      lines: [
+        `当前路径：${project.publicDir}`,
+        "应改为包含 index.php 的 public 目录。",
+      ],
+    };
+  }
+  return { title: `项目 ${project.name}`, ok: true, lines: [project.publicDir] };
+}
+
+function inspectHost(config: AppConfig): Check {
+  const lines: string[] = [];
+  let ok = true;
+  if (!config.host) {
+    lines.push("使用 http://127.0.0.1 ，不需要 hosts。");
+    if (existsSync(nginxConf(config.nginxDir))) {
+      const text = readFileSync(nginxConf(config.nginxDir), "utf8");
+      if (defaultServerHoldsPort80(text)) {
+        lines.push("Nginx 自带的 localhost 站点也占用 80 端口。");
+        lines.push("确认写入后，会把它改到 8088，欢迎页改为 http://localhost:8088 。");
+      }
+    }
+    return { title: "域名", ok: true, lines };
+  }
+
+  lines.push(`访问地址：http://${config.host}`);
+  if (!hostsHas(config.host)) {
+    ok = false;
+    lines.push("hosts 里还没有这个域名，浏览器会找不到本机。");
+    lines.push(`请手动加入：127.0.0.1 ${config.host}`);
+  } else {
+    lines.push("hosts 已指向 127.0.0.1 。");
+  }
+  if (isForcedHttps(config.host)) {
+    ok = false;
+    lines.push("这个后缀会被浏览器强制改成 HTTPS，当前只监听 80，页面会打不开。");
+  }
+  return { title: "域名", ok, lines };
+}
+
+async function inspectConflicts(config: AppConfig): Promise<Check> {
+  if (!config.host) {
+    return { title: "旧站点", ok: true, lines: ["使用 IP 访问，不按域名查找旧站点。"] };
+  }
+  const conflicts = await conflictingServerFiles(config.nginxDir, config.host);
+  if (conflicts.length === 0) {
+    return { title: "旧站点", ok: true, lines: ["没有其他配置声明这个域名。"] };
+  }
+  return {
+    title: "旧站点",
+    ok: false,
+    lines: [
+      `这些配置也声明了 ${config.host}：${conflicts.join("、")}`,
+      "请求可能仍进入旧站点。请去掉旧的 include，或改掉旧的 server_name。",
+    ],
+  };
+}
+
+function inspectPhp(phpCgi: string): Check {
+  if (!existsSync(phpCgi)) {
+    return {
+      title: "PHP",
+      ok: false,
+      lines: ["找不到 php-cgi.exe。请安装 PHP，或重新输入完整路径。", phpCgi],
+    };
+  }
+  return { title: "PHP", ok: true, lines: [phpCgi] };
+}
+
+async function inspectPorts(config: AppConfig): Promise<Check> {
+  const listeners = await listenersOnManagedPorts();
+  if (listeners.length === 0) {
+    return { title: "端口", ok: true, lines: ["80 和 9000 都空闲。"] };
+  }
+
+  const lines: string[] = [];
+  let ok = true;
+  for (const listener of listeners) {
+    const ours =
+      samePath(listener.exe, nginxExe(config.nginxDir)) ||
+      samePath(listener.exe, config.phpCgi);
+    const label = `${listener.port} 端口：${listener.name || "未知程序"} (PID ${listener.pid})`;
+    if (ours) {
+      lines.push(`${label}，就是即将使用的程序。`);
+    } else {
+      ok = false;
+      lines.push(`${label}。先停掉它，否则站点起不来。`);
+    }
+  }
+  return { title: "端口", ok, lines };
+}
+
+function printChecks(checks: Check[]): void {
+  console.log("");
+  console.log("核对结果");
+  for (const check of checks) {
+    const mark = check.ok ? pc.green("通过") : pc.yellow("需修改");
+    console.log(`[${mark}] ${check.title}`);
+    for (const line of check.lines) console.log(`    ${line}`);
+  }
+  console.log("");
+}
+
+function hostsHas(host: string): boolean {
+  const hosts = readFileSync("C:\\Windows\\System32\\drivers\\etc\\hosts", "utf8");
+  const escaped = host.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`^\\s*127\\.0\\.0\\.1\\s+${escaped}(\\s|$)`, "im").test(hosts);
+}
+
+function validatePublicDir(dir: string): true | string {
+  if (!dir) return "请输入 public 目录";
+  if (!existsSync(dir)) return `目录不存在：${dir}`;
+  if (!existsSync(path.join(dir, "index.php"))) {
+    return "这个目录里没有 index.php，请填写 public 目录";
+  }
+  return true;
+}
+
+function resolvePhpCgi(value: string): string | null {
+  if (!value) return null;
+  if (value.toLowerCase().endsWith("php-cgi.exe")) return value;
+  const nested = path.join(value, "php-cgi.exe");
+  if (existsSync(nested)) return nested;
+  return value;
+}
+
+async function readExisting(): Promise<boolean> {
+  try {
+    return (await loadConfig()) !== null;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.log(pc.yellow(message));
+    return true;
+  }
+}
+
+function clean(value: string): string {
+  return value.trim().replace(/^["']|["']$/g, "");
+}
