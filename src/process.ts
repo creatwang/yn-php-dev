@@ -19,6 +19,10 @@ export interface Listener {
 
 const managedPorts = [80, 9000];
 
+export function killPortCommand(pid: number): string {
+  return `taskkill /PID ${pid} /T /F`;
+}
+
 export async function findPhpCgi(): Promise<string | null> {
   const result = await run("where.exe", ["php-cgi"]);
   if (result.code !== 0) return null;
@@ -49,7 +53,7 @@ export async function startPhpCgi(phpCgi: string): Promise<void> {
   if (holder && samePath(holder.exe, phpCgi)) return;
   if (holder) {
     throw new Error(
-      `9000 端口已被 ${holder.name || "其他程序"} (PID ${holder.pid}) 占用。先停掉它，再执行 php-dev dev。`,
+      `9000 端口已被 ${holder.name || "其他程序"} (PID ${holder.pid}) 占用，站点起不来。\n结束进程：${killPortCommand(holder.pid)}\n然后再执行 php-dev dev。`,
     );
   }
 
@@ -105,7 +109,7 @@ export function stopManagedSync(nginxDir: string, phpCgi: string): string[] {
     if (targets.has(pid)) continue;
     const info = byPid.get(pid);
     notes.push(
-      `${port} 端口由 ${info?.name || "其他程序"} (PID ${pid}) 占用，没有结束它。`,
+      `${port} 端口由 ${info?.name || "其他程序"} (PID ${pid}) 占用，没有结束它。结束进程：${killPortCommand(pid)}`,
     );
   }
   return notes;

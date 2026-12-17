@@ -17,7 +17,7 @@ import {
   nginxExe,
   syncNginx,
 } from "../nginx.js";
-import { findPhpCgi, listenersOnManagedPorts } from "../process.js";
+import { findPhpCgi, killPortCommand, listenersOnManagedPorts } from "../process.js";
 import { isForcedHttps, samePath, siteUrl } from "../text.js";
 import { assertWindows } from "../windows.js";
 
@@ -25,6 +25,7 @@ interface Check {
   title: string;
   ok: boolean;
   lines: string[];
+  commands?: string[];
 }
 
 export async function create(): Promise<void> {
@@ -65,8 +66,12 @@ export async function configureAfterNginx(
 
   const blocking = checks.filter((item) => !item.ok && item.title !== "域名");
   if (blocking.length > 0) {
-    console.log(pc.yellow("还有未通过的检查，已保存配置，但没有写入 Nginx。"));
-    console.log(`改完后重新执行 ${retryCommand}。`);
+    console.log("");
+    console.log(pc.bgRed(pc.bold(" 没有写入 Nginx ")));
+    console.log(pc.yellow("配置已经保存。下面这些检查还没通过，所以没有改 Nginx 文件。"));
+    for (const item of blocking) printCheck(item);
+    console.log(pc.yellow(`改完后重新执行 ${retryCommand}。`));
+    console.log("");
     return;
   }
 
@@ -312,31 +317,47 @@ async function inspectPorts(config: AppConfig): Promise<Check> {
   }
 
   const lines: string[] = [];
+  const commands: string[] = [];
+  const seen = new Set<number>();
   let ok = true;
   for (const listener of listeners) {
     const ours =
       samePath(listener.exe, nginxExe(config.nginxDir)) ||
       samePath(listener.exe, config.phpCgi);
-    const label = `${listener.port} 端口：${listener.name || "未知程序"} (PID ${listener.pid})`;
+    const name = listener.name || "未知程序";
     if (ours) {
-      lines.push(`${label}，就是即将使用的程序。`);
+      lines.push(`${listener.port} 端口：${name} (PID ${listener.pid})，就是即将使用的程序。`);
     } else {
       ok = false;
-      lines.push(`${label}。先停掉它，否则站点起不来。`);
+      lines.push(`${listener.port} 端口被 ${name} (PID ${listener.pid}) 占用，站点起不来。`);
+      if (!seen.has(listener.pid)) {
+        seen.add(listener.pid);
+        commands.push(killPortCommand(listener.pid));
+      }
     }
   }
-  return { title: "端口", ok, lines };
+  return { title: "端口", ok, lines, commands };
 }
 
 function printChecks(checks: Check[]): void {
   console.log("");
-  console.log("核对结果");
-  for (const check of checks) {
-    const mark = check.ok ? pc.green("通过") : pc.yellow("需修改");
-    console.log(`${mark}  ${pc.bold(check.title)}`);
-    for (const line of check.lines) console.log(pc.dim(`    ${line}`));
-  }
+  console.log(pc.bold("核对结果"));
+  for (const check of checks) printCheck(check);
   console.log("");
+}
+
+function printCheck(check: Check): void {
+  if (check.ok) {
+    console.log(`${pc.green("通过")}  ${pc.bold(check.title)}`);
+    for (const line of check.lines) console.log(pc.dim(`    ${line}`));
+    return;
+  }
+
+  console.log(`${pc.bgRed(pc.bold(" 未通过 "))}  ${pc.bold(pc.red(check.title))}`);
+  for (const line of check.lines) console.log(pc.yellow(`    ${line}`));
+  for (const command of check.commands ?? []) {
+    console.log(`    ${pc.bold("结束进程：")} ${pc.bold(pc.cyan(command))}`);
+  }
 }
 
 function hostsHas(host: string): boolean {
