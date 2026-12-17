@@ -95,21 +95,7 @@ export async function downloadNginx(version: string): Promise<string> {
   }
 
   const zipPath = path.join(os.tmpdir(), `nginx-${version}.zip`);
-  const url = `https://nginx.org/download/nginx-${version}.zip`;
-  console.log(`正在下载 ${url}`);
-  const response = await fetch(url);
-  if (response.status === 404) {
-    throw new Error(`没有这个 Nginx 版本：${version}`);
-  }
-  if (!response.ok) {
-    throw new Error(`下载失败：${response.status} ${response.statusText}`);
-  }
-  try {
-    await saveWithProgress(response, zipPath);
-  } catch (error) {
-    await rm(zipPath, { force: true });
-    throw error;
-  }
+  await downloadZip(version, zipPath);
 
   const parent = path.dirname(nginxHome);
   await mkdir(parent, { recursive: true });
@@ -135,6 +121,35 @@ export function nginxHomeFor(version: string): string {
   return path.join(os.homedir(), ".yn-php-dev", "nginx", `nginx-${version}`);
 }
 
+async function downloadZip(version: string, zipPath: string): Promise<void> {
+  const urls = [
+    `https://mirrors.huaweicloud.com/nginx/nginx-${version}.zip`,
+    `https://nginx.org/download/nginx-${version}.zip`,
+  ];
+  const errors: string[] = [];
+  for (const url of urls) {
+    console.log(`正在下载 ${url}`);
+    try {
+      const response = await fetch(url, { signal: AbortSignal.timeout(90_000) });
+      if (response.status === 404) {
+        errors.push(`${url} 没有这个文件`);
+        continue;
+      }
+      if (!response.ok) {
+        errors.push(`${url} 下载失败：${response.status}`);
+        continue;
+      }
+      await saveWithProgress(response, zipPath);
+      return;
+    } catch (error) {
+      await rm(zipPath, { force: true });
+      const message = error instanceof Error ? error.message : String(error);
+      errors.push(`${url} ${message}`);
+    }
+  }
+  throw new Error(errors.join("\n") || `没有这个 Nginx 版本：${version}`);
+}
+
 async function saveWithProgress(response: Response, file: string): Promise<void> {
   const body = response.body;
   if (!body) throw new Error("下载失败：响应没有内容");
@@ -142,6 +157,7 @@ async function saveWithProgress(response: Response, file: string): Promise<void>
   const reader = body.getReader();
   const stream = createWriteStream(file);
   let received = 0;
+  renderDownload(0, total);
   try {
     for (;;) {
       const { done, value } = await reader.read();
