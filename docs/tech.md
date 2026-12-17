@@ -102,7 +102,7 @@ php-cgi.exe -b 127.0.0.1:9000
 ## 目录
 
 ```text
-php-dev-cli/
+yn-php-dev/
   docs/prd.md
   docs/tech.md
   src/cli.ts

@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { Command } from "commander";
 import pc from "picocolors";
 import { create } from "./commands/create.js";
+import { log } from "./commands/log.js";
 import { cancelled } from "./commands/prompt.js";
 import { start } from "./commands/start.js";
 import { stop } from "./commands/stop.js";
@@ -20,7 +21,8 @@ program
   .version(packageJson.version, "-v, --version", "打印版本号");
 
 program.command("create").description("配置 Nginx 目录、项目和域名").action(create);
-program.command("start").description("选择一个项目并启动").action(start);
+program.command("start").description("选择一个项目并启动，随后输出 Laravel 日志").action(start);
+program.command("log").description("输出 Nginx 错误日志").action(log);
 program.command("stop").description("停止 Nginx 和 php-cgi").action(stop);
 
 program.parseAsync(process.argv).catch((error: unknown) => {

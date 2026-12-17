@@ -57,12 +57,15 @@ yn-php-dev create
 
 ```powershell
 yn-php-dev start
+yn-php-dev log
 yn-php-dev stop
 ```
 
-`start` 用上下箭头选择项目，把站点 `root` 改成该项目的 `public` 目录，然后启动或重新加载 Nginx，并在 `127.0.0.1:9000` 启动 `php-cgi.exe`。
+`start` 用上下箭头选择项目，把站点 `root` 改成该项目的 `public` 目录，然后启动或重新加载 Nginx，并在 `127.0.0.1:9000` 启动 `php-cgi.exe`。启动成功后留在当前窗口，打印端口、虚拟域名、局域网 IP、对外 IP 和 localhost，并只跟着刷该项目的 `storage\logs\laravel.log`。按 `Ctrl+C` 会同时停掉 Nginx 和 `php-cgi.exe`。
 
-`stop` 先让这份 Nginx 正常退出，再结束对应的 `php-cgi.exe`。80 或 9000 若被别的程序占用，只提示进程名，不强制结束。
+`log` 输出 Nginx 的 `logs\error.log`。按 `Ctrl+C` 只停止查看，不会关闭站点。
+
+`stop` 用于窗口已经关掉、进程还在的时候。它先让这份 Nginx 正常退出，再结束对应的 `php-cgi.exe`。80 或 9000 若被别的程序占用，只提示进程名，不强制结束。
 
 ## 调试
 

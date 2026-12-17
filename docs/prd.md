@@ -1,6 +1,6 @@
 # yn-php-dev 产品说明
 
-目录名 `php-dev-cli`，发布到 npm 的包名是 `yn-php-dev`。这是一个 Windows 上的本地 PHP 开发启动器：记录 Nginx 目录和若干 PHP 项目，把网站目录写进 Nginx，再用同一个域名或 IP 在这些项目之间切换。
+目录名和包名都是 `yn-php-dev`。这是一个 Windows 上的本地 PHP 开发启动器：记录 Nginx 目录和若干 PHP 项目，把网站目录写进 Nginx，再用同一个域名或 IP 在这些项目之间切换。
 
 它不替代 PHP，也不参与调试。页面仍由 Nginx 接收，`php-cgi.exe` 执行。Xdebug 留在这份 PHP 的 `php.ini` 里，断点仍由 PhpStorm 监听 `9003`。
 
