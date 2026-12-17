@@ -4,6 +4,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Command } from "commander";
 import pc from "picocolors";
+import { addProject } from "./commands/add.js";
+import { printDevPaths } from "./commands/paths.js";
 import { create } from "./commands/create.js";
 import { init } from "./commands/init.js";
 import { update } from "./commands/update.js";
@@ -35,11 +37,30 @@ program
   .action((mode?: string, connection?: string) => queue(mode, connection));
 program.command("log").description("输出 Nginx 错误日志").action(log);
 program.command("stop").description("停止 Nginx 和 php-cgi").action(stop);
+program
+  .command("add")
+  .description("添加项目。用法：php-dev add -project")
+  .argument("[flag]")
+  .allowUnknownOption()
+  .action((flag?: string) => {
+    if (flag === "-project" || flag === "--project") return addProject();
+    throw new Error("用法：php-dev add -project");
+  });
+program
+  .command("config")
+  .description("打印本机路径。用法：php-dev config -path")
+  .argument("[flag]")
+  .allowUnknownOption()
+  .action((flag?: string) => {
+    if (flag === "-path" || flag === "--path") return printDevPaths();
+    throw new Error("用法：php-dev config -path");
+  });
 
-const queued = process.argv[2]?.startsWith("queue:") ? process.argv[2].slice("queue:".length) : undefined;
+const args = process.argv.slice(2);
+const queued = args[0]?.startsWith("queue:") ? args[0].slice("queue:".length) : undefined;
 const pending = queued === undefined
   ? program.parseAsync(process.argv)
-  : queue(queued, process.argv[3]);
+  : queue(queued, args[1]);
 
 pending.catch((error: unknown) => {
   if (cancelled(error)) return;

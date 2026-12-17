@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { confirm, input } from "@inquirer/prompts";
+import { confirm, input, select } from "@inquirer/prompts";
 import pc from "picocolors";
 import {
   configExistsMessage,
@@ -101,18 +101,32 @@ async function askNginxDir(): Promise<string> {
 }
 
 async function askProjects(existing?: Project[]): Promise<Project[]> {
-  const projects: Project[] = [];
-  if (!existing?.length) return collectProjects(projects);
-
-  for (const current of existing) {
-    const keep = await confirm({
-      message: `保留项目「${current.name}」？`,
-      default: true,
-    });
-    if (!keep) continue;
-    projects.push(await askOneProject(projects, current));
+  if (!existing?.length) return collectProjects([]);
+  if (existing.length === 1) {
+    const edited = await askOneProject([], existing[0]);
+    return collectProjects([edited]);
   }
-  return collectProjects(projects);
+  return collectProjects(await editProjects(existing.map((item) => ({ ...item }))));
+}
+
+async function editProjects(projects: Project[]): Promise<Project[]> {
+  for (;;) {
+    const picked = await select({
+      message: "选择要重新填写的项目",
+      choices: [
+        ...projects.map((item) => ({
+          name: item.name,
+          value: item.name,
+          description: item.publicDir,
+        })),
+        { name: "完成", value: "" },
+      ],
+    });
+    if (!picked) return projects;
+    const index = projects.findIndex((item) => item.name === picked);
+    const others = projects.filter((_, itemIndex) => itemIndex !== index);
+    projects[index] = await askOneProject(others, projects[index]);
+  }
 }
 
 async function collectProjects(projects: Project[]): Promise<Project[]> {
@@ -124,7 +138,7 @@ async function collectProjects(projects: Project[]): Promise<Project[]> {
   return projects;
 }
 
-async function askOneProject(projects: Project[], current?: Project): Promise<Project> {
+export async function askOneProject(projects: Project[], current?: Project): Promise<Project> {
   const name = await input({
     message: "项目备注名（必填）",
     default: current?.name,
@@ -138,7 +152,13 @@ async function askOneProject(projects: Project[], current?: Project): Promise<Pr
   const publicDir = await input({
     message: "public 目录（必填，里面要有 index.php）",
     default: current?.publicDir,
-    validate: (value) => validatePublicDir(clean(value)),
+    validate: (value) => {
+      const dir = clean(value);
+      const result = validatePublicDir(dir);
+      if (result !== true) return result;
+      if (projects.some((item) => samePath(item.publicDir, dir))) return "这个 public 目录已经添加过";
+      return true;
+    },
   });
   const project = { name: name.trim(), publicDir: clean(publicDir) };
   console.log(`${project.name}  ${project.publicDir}`);

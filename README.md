@@ -43,7 +43,9 @@ php-dev init
 php-dev update
 ```
 
-版本号直接回车表示继续用现在这一份。改了版本号会重新下载，并改用新的目录。
+这一步可以填版本号，也可以填本机 Nginx 目录。直接回车保持现在的目录。版本号形如 `1.30.9`，会下载并改用新目录。本机目录里要有 `nginx.exe` 和 `conf\nginx.conf`，填了就直接用这一份，不再下载。
+
+配了多个项目时，用上下键选一个，回车后重新填备注名和 `public` 目录。其他项目保持原样。选「完成」就不再改项目。只有一个项目时，直接重新填写，回车保持原值。
 
 ## 配置
 
@@ -69,7 +71,14 @@ php-dev create
 127.0.0.1 ya.test
 ```
 
-配置保存在 `%USERPROFILE%\.yn-php-dev\config.json`。再次执行 `create` 会覆盖它。
+配置保存在 `%USERPROFILE%\.yn-php-dev\config.json`。再次执行 `create` 会覆盖它。已经初始化之后，可以单独加项目，或查看本机路径：
+
+```powershell
+php-dev add -project
+php-dev config -path
+```
+
+`add -project` 只问备注名和 `public` 目录，追加到现有配置里。`config -path` 打印 php-dev 目录、配置文件、下载的 Nginx 目录，以及当前正在使用的 Nginx 目录。
 
 ## 启动和停止
 
