@@ -19,8 +19,8 @@ export function siteConf(nginxDir: string): string {
 }
 
 export function renderSite(host: string, publicDir: string): string {
-  const listen = host ? "listen       80;" : "listen       80 default_server;";
-  const serverName = host ? host : "_";
+  const listen = "listen       80 default_server;";
+  const serverName = projectServerName(host);
   const root = toNginxPath(publicDir);
   return [
     "server {",
@@ -61,6 +61,17 @@ export function replaceRoot(conf: string, publicDir: string): string {
 
 export function defaultServerHoldsPort80(conf: string): boolean {
   return defaultServerPattern().test(conf);
+}
+
+export function releaseLocalhost(conf: string): string {
+  return conf.replace(defaultServerPattern(), (match) =>
+    match.replace(/server_name[ \t]+localhost/, "server_name  nginx-welcome"),
+  );
+}
+
+function projectServerName(host: string): string {
+  const names = host && host !== "localhost" ? [host, "localhost"] : ["localhost"];
+  return names.join(" ");
 }
 
 export function moveDefaultServerOff80(conf: string): string {
@@ -110,9 +121,7 @@ export async function syncNginx(config: AppConfig): Promise<void> {
   await copyFile(mainFile, mainBackup);
   if (originalSite !== null) await copyFile(siteFile, siteBackup);
 
-  let main = originalMain;
-  if (!config.host) main = moveDefaultServerOff80(main);
-  main = ensureInclude(main);
+  const main = ensureInclude(releaseLocalhost(originalMain));
   const site = renderSite(config.host, config.projects[0].publicDir);
 
   try {
@@ -139,12 +148,12 @@ export async function updateSiteHost(nginxDir: string, host: string): Promise<vo
     throw new Error("yn-php-dev.conf 里没有找到域名配置");
   }
 
-  const listenLine = host ? "    listen       80;" : "    listen       80 default_server;";
-  const nameLine = `    server_name  ${host || "_"};`;
+  const listenLine = "    listen       80 default_server;";
+  const nameLine = `    server_name  ${projectServerName(host)};`;
   const site = originalSite
     .replace(/^[ \t]*listen[ \t]+.+;/m, listenLine)
     .replace(/^[ \t]*server_name[ \t]+.+;/m, nameLine);
-  const main = host ? originalMain : normalizeNewlines(moveDefaultServerOff80(originalMain));
+  const main = releaseLocalhost(originalMain);
 
   try {
     await writeFile(siteFile, site, "utf8");

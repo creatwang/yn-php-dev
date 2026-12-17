@@ -255,8 +255,7 @@ function inspectHost(config: AppConfig): Check {
     if (existsSync(nginxConf(config.nginxDir))) {
       const text = readFileSync(nginxConf(config.nginxDir), "utf8");
       if (defaultServerHoldsPort80(text)) {
-        lines.push("Nginx 自带的 localhost 站点也占用 80 端口。");
-        lines.push("确认写入后，会把它改到 8088，欢迎页改为 http://localhost:8088 。");
+        lines.push("用 IP 打开会进项目。http://localhost 仍是 Nginx 欢迎页。");
       }
     }
     return { title: "域名", ok: true, lines };

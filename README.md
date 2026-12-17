@@ -66,7 +66,7 @@ php-dev create
 
 - 站点文件：`<Nginx目录>\conf\yn-php-dev.conf`
 - 主配置里追加 `include yn-php-dev.conf;`
-- 没填域名时，Nginx 自带的 localhost 欢迎页会从 80 改到 8088
+- 项目监听 `80 default_server`，并认 `localhost`。IP、`127.0.0.1`、`localhost` 和虚拟域名都进项目。欢迎页仍听 80，只是不再占用 `localhost` 这个名字
 
 工具不修改 hosts。使用域名时，需要自己用管理员身份加上：
 
