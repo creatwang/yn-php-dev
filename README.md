@@ -2,7 +2,7 @@
 
 在 Windows 上用一份 Nginx 和 `php-cgi.exe` 切换本地 PHP 项目。工具负责询问配置、写入 Nginx 站点、启动和停止进程。PHP 代码仍由 `php-cgi.exe` 执行，Xdebug 仍使用这份 PHP 自己的 `php.ini`。
 
-第一版只支持 Windows。
+第一版只支持 Windows，并且只支持 Laravel。`start` 跟随的日志是项目里的 `storage\logs\laravel.log`。
 
 ## 环境
 
@@ -84,6 +84,27 @@ php-dev stop
 `log` 输出 Nginx 的 `logs\error.log`。按 `Ctrl+C` 只停止查看，不会关闭站点。
 
 `stop` 用于窗口已经关掉、进程还在的时候。它先让这份 Nginx 正常退出，再结束对应的 `php-cgi.exe`。80 或 9000 若被别的程序占用，只提示进程名，不强制结束。
+
+## 队列
+
+只支持 Laravel。队列名从项目代码里的 `onQueue('...')` 扫出来，并带上 `default`。
+
+```powershell
+php-dev queue work redis
+php-dev queue:listen database
+```
+
+运行模式和驱动都是你输入的，会原样传给 Laravel，不限制成某几个固定值。上面的 `work`、`listen`、`redis`、`database` 只是例子。省略时会再问一次，驱动输入框会带上该项目 `.env` 里的 `QUEUE_CONNECTION`，可以改掉。
+
+实际执行的是：
+
+```text
+php artisan queue:你输入的模式 你输入的驱动 --queue=选中的队列
+```
+
+回车后是多选列表。可以输入字符过滤，上下键移动，空格打勾，再回车开始。选 `all` 会把扫到的队列放进同一个进程。每个项目会记住上次的勾选，下次打开时已经勾上，队列名从代码里消失后会自动去掉。
+
+列表里靠前的队列先被处理。按 `Ctrl+C` 只停这个队列进程，不停 Nginx 和站点。
 
 ## 调试
 

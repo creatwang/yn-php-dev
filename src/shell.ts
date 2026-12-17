@@ -51,6 +51,40 @@ export function startDetached(
   child.unref();
 }
 
+export function forward(command: string, args: string[], cwd: string): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, args, {
+      cwd,
+      stdio: "inherit",
+      windowsHide: true,
+      shell: false,
+    });
+    let settled = false;
+    const finish = (code: number) => {
+      if (settled) return;
+      settled = true;
+      process.off("SIGINT", onSigint);
+      resolve(code);
+    };
+    const onSigint = () => {
+      if (child.pid) {
+        spawn("taskkill.exe", ["/PID", String(child.pid), "/T", "/F"], {
+          windowsHide: true,
+          stdio: "ignore",
+        });
+      }
+    };
+    process.on("SIGINT", onSigint);
+    child.on("error", (error) => {
+      if (settled) return;
+      settled = true;
+      process.off("SIGINT", onSigint);
+      reject(error);
+    });
+    child.on("close", (code) => finish(code ?? 0));
+  });
+}
+
 export function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => {
     setTimeout(resolve, ms);

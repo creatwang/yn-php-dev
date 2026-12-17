@@ -14,6 +14,7 @@ export const configSchema = z.object({
   phpCgi: z.string().min(1),
   host: z.string(),
   projects: z.array(projectSchema).min(1),
+  queuePicks: z.record(z.array(z.string())).optional(),
 });
 
 export type Project = z.infer<typeof projectSchema>;
@@ -49,8 +50,11 @@ export async function loadConfig(): Promise<AppConfig | null> {
 
 export async function saveConfig(config: AppConfig): Promise<void> {
   const file = configPath();
+  const current = await loadConfig().catch(() => null);
+  const next: AppConfig = { ...config };
+  if (!next.queuePicks && current?.queuePicks) next.queuePicks = current.queuePicks;
   await mkdir(path.dirname(file), { recursive: true });
-  await writeFile(file, `${JSON.stringify(config, null, 2)}\n`, "utf8");
+  await writeFile(file, `${JSON.stringify(next, null, 2)}\n`, "utf8");
 }
 
 export function configExistsMessage(): string {

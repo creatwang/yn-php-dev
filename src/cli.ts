@@ -9,6 +9,7 @@ import { init } from "./commands/init.js";
 import { update } from "./commands/update.js";
 import { log } from "./commands/log.js";
 import { cancelled } from "./commands/prompt.js";
+import { queue } from "./commands/queue.js";
 import { start } from "./commands/start.js";
 import { stop } from "./commands/stop.js";
 
@@ -26,10 +27,21 @@ program.command("init").description("下载 Nginx，并继续完成项目配置"
 program.command("update").description("修改已经初始化的配置").action(update);
 program.command("create").description("配置 Nginx 目录、项目和域名").action(create);
 program.command("start").description("选择一个项目并启动，随后输出 Laravel 日志").action(start);
+program
+  .command("queue")
+  .description("包装 Laravel 的 queue 命令。运行模式和驱动都由你输入")
+  .argument("[mode]", "传给 artisan 的子命令，例如 work、listen，也可以是其他 queue 子命令")
+  .argument("[connection]", "队列驱动，例如 redis、database，按项目实际配置填写")
+  .action((mode?: string, connection?: string) => queue(mode, connection));
 program.command("log").description("输出 Nginx 错误日志").action(log);
 program.command("stop").description("停止 Nginx 和 php-cgi").action(stop);
 
-program.parseAsync(process.argv).catch((error: unknown) => {
+const queued = process.argv[2]?.startsWith("queue:") ? process.argv[2].slice("queue:".length) : undefined;
+const pending = queued === undefined
+  ? program.parseAsync(process.argv)
+  : queue(queued, process.argv[3]);
+
+pending.catch((error: unknown) => {
   if (cancelled(error)) return;
   const message = error instanceof Error ? error.message : String(error);
   console.error(pc.red(message));
