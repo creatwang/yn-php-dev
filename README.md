@@ -41,7 +41,10 @@ php-dev init
 
 ```powershell
 php-dev update
+php-dev update -domain
 ```
+
+`update -domain` 只改虚拟域名，并写进 Nginx。直接回车保持现在的域名。改完后如果 Nginx 正在运行，会重新加载配置。hosts 仍要自己改。
 
 这一步可以填版本号，也可以填本机 Nginx 目录。直接回车保持现在的目录。版本号形如 `1.30.9`，会下载并改用新目录。本机目录里要有 `nginx.exe` 和 `conf\nginx.conf`，填了就直接用这一份，不再下载。
 

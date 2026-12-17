@@ -8,7 +8,7 @@ import { addProject } from "./commands/add.js";
 import { printDevPaths } from "./commands/paths.js";
 import { create } from "./commands/create.js";
 import { init } from "./commands/init.js";
-import { update } from "./commands/update.js";
+import { update, updateDomain } from "./commands/update.js";
 import { log } from "./commands/log.js";
 import { cancelled } from "./commands/prompt.js";
 import { queue } from "./commands/queue.js";
@@ -26,7 +26,16 @@ program
   .version(packageJson.version, "-v, --version", "打印版本号");
 
 program.command("init").description("下载 Nginx，并继续完成项目配置").action(init);
-program.command("update").description("修改已经初始化的配置").action(update);
+program
+  .command("update")
+  .description("修改已经初始化的配置。只改域名：php-dev update -domain")
+  .argument("[flag]")
+  .allowUnknownOption()
+  .action((flag?: string) => {
+    if (flag === "-domain" || flag === "--domain") return updateDomain();
+    if (flag) throw new Error("用法：php-dev update 或 php-dev update -domain");
+    return update();
+  });
 program.command("create").description("配置 Nginx 目录、项目和域名").action(create);
 program.command("dev").description("选择一个项目并启动，随后输出 Laravel 日志").action(start);
 program

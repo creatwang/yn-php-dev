@@ -130,6 +130,36 @@ export async function syncNginx(config: AppConfig): Promise<void> {
   }
 }
 
+export async function updateSiteHost(nginxDir: string, host: string): Promise<void> {
+  const siteFile = siteConf(nginxDir);
+  const mainFile = nginxConf(nginxDir);
+  const originalSite = await readFile(siteFile, "utf8");
+  const originalMain = await readFile(mainFile, "utf8");
+  if (!/^[ \t]*listen[ \t]+/m.test(originalSite) || !/^[ \t]*server_name[ \t]+/m.test(originalSite)) {
+    throw new Error("yn-php-dev.conf 里没有找到域名配置");
+  }
+
+  const listenLine = host ? "    listen       80;" : "    listen       80 default_server;";
+  const nameLine = `    server_name  ${host || "_"};`;
+  const site = originalSite
+    .replace(/^[ \t]*listen[ \t]+.+;/m, listenLine)
+    .replace(/^[ \t]*server_name[ \t]+.+;/m, nameLine);
+  const main = host ? originalMain : normalizeNewlines(moveDefaultServerOff80(originalMain));
+
+  try {
+    await writeFile(siteFile, site, "utf8");
+    if (main !== originalMain) await writeFile(mainFile, main, "utf8");
+    const test = await run(nginxExe(nginxDir), ["-t"], nginxDir);
+    if (test.code !== 0) {
+      throw new Error(test.stderr || test.stdout || "nginx -t 未通过");
+    }
+  } catch (error) {
+    await writeFile(siteFile, originalSite, "utf8");
+    await writeFile(mainFile, originalMain, "utf8");
+    throw error;
+  }
+}
+
 export async function updateSiteRoot(
   nginxDir: string,
   publicDir: string,

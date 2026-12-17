@@ -165,7 +165,7 @@ export async function askOneProject(projects: Project[], current?: Project): Pro
   return project;
 }
 
-async function askHost(current?: string): Promise<string> {
+export async function askHost(current?: string): Promise<string> {
   const host = clean(
     await input({
       message: "虚拟域名（可选，直接回车则使用 127.0.0.1）",

@@ -2,12 +2,57 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { input } from "@inquirer/prompts";
 import pc from "picocolors";
-import { loadConfig } from "../config.js";
-import { nginxConf, nginxExe } from "../nginx.js";
-import { cleanEntry, samePath } from "../text.js";
+import { loadConfig, saveConfig } from "../config.js";
+import { nginxConf, nginxExe, updateSiteHost } from "../nginx.js";
+import { processesByExe } from "../process.js";
+import { run } from "../shell.js";
+import { cleanEntry, isForcedHttps, samePath, siteUrl } from "../text.js";
 import { assertWindows } from "../windows.js";
 import { configureAfterNginx } from "./create.js";
 import { downloadNginx } from "./init.js";
+
+export async function updateDomain(): Promise<void> {
+  assertWindows();
+  const current = await loadConfig();
+  if (!current) {
+    throw new Error("还没有初始化配置。请先执行 php-dev init");
+  }
+
+  const host = cleanEntry(
+    await input({
+      message: "虚拟域名，直接回车保持不变",
+      default: current.host,
+      validate: (value) => {
+        const next = cleanEntry(value);
+        if (!next) return true;
+        if (!/^[a-z0-9.-]+$/i.test(next)) return "域名只能包含字母、数字、点和横线";
+        return true;
+      },
+    }),
+  );
+
+  current.host = host;
+  await updateSiteHost(current.nginxDir, host);
+  await saveConfig(current);
+  if ((await processesByExe(nginxExe(current.nginxDir))).length > 0) {
+    const reload = await run(nginxExe(current.nginxDir), ["-s", "reload"], current.nginxDir);
+    if (reload.code !== 0) {
+      throw new Error(reload.stderr || reload.stdout || "nginx reload 失败");
+    }
+  }
+
+  if (!host) {
+    console.log(pc.green("已改为用 IP 访问"));
+    console.log(siteUrl(""));
+    return;
+  }
+  console.log(pc.green(`域名已改为 ${host}`));
+  console.log(`浏览器地址：${siteUrl(host)}`);
+  console.log(`hosts 需要有这一行：127.0.0.1 ${host}`);
+  if (isForcedHttps(host)) {
+    console.log(pc.yellow(`${host} 会被浏览器强制改成 HTTPS，当前只监听 80 端口，页面会打不开。`));
+  }
+}
 
 export async function update(): Promise<void> {
   assertWindows();
