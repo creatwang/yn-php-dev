@@ -1,8 +1,7 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
-import os from "node:os";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { nginxExe } from "./nginx.js";
-import { run, sleep, startDetached } from "./shell.js";
+import { run, runSync, sleep, startDetached } from "./shell.js";
 import { samePath } from "./text.js";
 
 export interface RunningProcess {
@@ -38,28 +37,10 @@ export async function processesByExe(
 }
 
 export async function listenersOnManagedPorts(): Promise<Listener[]> {
-  const result = await run("netstat.exe", ["-ano"]);
-  const pids = new Map<number, number>();
-  for (const line of result.stdout.split(/\r?\n/)) {
-    const match = line.match(/^\s*TCP\s+(\S+)\s+\S+\s+LISTENING\s+(\d+)\s*$/i);
-    if (!match) continue;
-    const port = Number(match[1].match(/:(\d+)$/)?.[1]);
-    const pid = Number(match[2]);
-    if (!managedPorts.includes(port) || pid <= 0) continue;
-    pids.set(port, pid);
-  }
-
-  const listeners: Listener[] = [];
-  for (const [port, pid] of pids) {
-    const info = await processByPid(pid);
-    listeners.push({
-      port,
-      pid,
-      exe: info?.exe ?? "",
-      name: info?.name ?? "",
-    });
-  }
-  return listeners;
+  const pids = await listeningPids();
+  if (pids.size === 0) return [];
+  const processes = await queryProcesses(["nginx.exe", "php-cgi.exe"], [...pids.values()]);
+  return listenersFor(pids, processes);
 }
 
 export async function startPhpCgi(phpCgi: string): Promise<void> {
@@ -101,40 +82,32 @@ export async function stopManaged(
   nginxDir: string,
   phpCgi: string,
 ): Promise<string[]> {
-  const notes: string[] = [];
+  return stopManagedSync(nginxDir, phpCgi);
+}
+
+export function stopManagedSync(nginxDir: string, phpCgi: string): string[] {
   const exe = nginxExe(nginxDir);
-  const nginxRunning = await processesByExe(exe);
+  const listening = listeningPidsSync();
+  const processes = queryProcessesSync(["nginx.exe", "php-cgi.exe"], [...listening.values()]);
+  const byPid = new Map(processes.map((item) => [item.pid, item]));
+  const targets = new Set<number>();
 
-  if (nginxRunning.length > 0) {
-    await run(exe, ["-s", "quit"], nginxDir);
-    const gone = await waitFor(async () => (await processesByExe(exe)).length === 0, 5000);
-    if (!gone) {
-      for (const item of await processesByExe(exe)) {
-        await killTree(item.pid);
-      }
-      await waitFor(async () => (await processesByExe(exe)).length === 0, 3000);
-    }
+  for (const item of processes) {
+    if (samePath(item.exe, exe) || samePath(item.exe, phpCgi)) targets.add(item.pid);
   }
-
-  for (const item of await processesByExe(phpCgi)) {
-    await killTree(item.pid);
+  for (const pid of nginxPidFile(nginxDir)) {
+    if (byPid.get(pid)?.name.toLowerCase() === "nginx.exe") targets.add(pid);
   }
-  await waitFor(async () => (await processesByExe(phpCgi)).length === 0, 3000);
+  killTreeSync([...targets]);
 
-  for (const listener of await listenersOnManagedPorts()) {
-    const managed = samePath(listener.exe, exe) || samePath(listener.exe, phpCgi);
-    if (managed) {
-      await killTree(listener.pid);
-      continue;
-    }
-    if (listener.pid > 0) {
-      notes.push(
-        `${listener.port} 端口由 ${listener.name || "其他程序"} (PID ${listener.pid}) 占用，没有结束它。`,
-      );
-    }
+  const notes: string[] = [];
+  for (const [port, pid] of listening) {
+    if (targets.has(pid)) continue;
+    const info = byPid.get(pid);
+    notes.push(
+      `${port} 端口由 ${info?.name || "其他程序"} (PID ${pid}) 占用，没有结束它。`,
+    );
   }
-
-  await sleep(400);
   return notes;
 }
 
@@ -156,20 +129,60 @@ export async function stopNginxUnder(rootDir: string): Promise<void> {
   const left = (await listNamedProcesses(["nginx.exe"])).filter((item) =>
     item.exe.replace(/\\/g, "/").toLowerCase().startsWith(`${prefix}/`),
   );
-  for (const item of left) await killTree(item.pid);
+  killTreeSync(left.map((item) => item.pid));
 }
 
 export async function stillRunning(
   nginxDir: string,
   phpCgi: string,
 ): Promise<RunningProcess[]> {
-  const nginx = await processesByExe(nginxExe(nginxDir));
-  const php = await processesByExe(phpCgi);
-  return [...nginx, ...php];
+  const all = await listNamedProcesses(["nginx.exe", "php-cgi.exe"]);
+  const exe = nginxExe(nginxDir);
+  return all.filter((item) => samePath(item.exe, exe) || samePath(item.exe, phpCgi));
 }
 
-async function killTree(pid: number): Promise<void> {
-  await run("taskkill.exe", ["/PID", String(pid), "/T", "/F"]);
+function killTreeSync(pids: number[]): void {
+  const ids = pids.filter((pid) => Number.isInteger(pid) && pid > 0);
+  if (ids.length === 0) return;
+  runSync("taskkill.exe", [...ids.flatMap((pid) => ["/PID", String(pid)]), "/T", "/F"]);
+}
+
+function nginxPidFile(nginxDir: string): number[] {
+  const file = path.join(nginxDir, "logs", "nginx.pid");
+  if (!existsSync(file)) return [];
+  const pid = Number(readFileSync(file, "utf8").trim());
+  return Number.isInteger(pid) && pid > 0 ? [pid] : [];
+}
+
+function listeningPidsSync(): Map<number, number> {
+  return parseListening(runSync("netstat.exe", ["-ano"]).stdout);
+}
+
+async function listeningPids(): Promise<Map<number, number>> {
+  return parseListening((await run("netstat.exe", ["-ano"])).stdout);
+}
+
+function parseListening(stdout: string): Map<number, number> {
+  const pids = new Map<number, number>();
+  for (const line of stdout.split(/\r?\n/)) {
+    const match = line.match(/^\s*TCP\s+(\S+)\s+\S+\s+LISTENING\s+(\d+)\s*$/i);
+    if (!match) continue;
+    const port = Number(match[1].match(/:(\d+)$/)?.[1]);
+    const pid = Number(match[2]);
+    if (!managedPorts.includes(port) || pid <= 0) continue;
+    pids.set(port, pid);
+  }
+  return pids;
+}
+
+function listenersFor(pids: Map<number, number>, processes: RunningProcess[]): Listener[] {
+  const byPid = new Map(processes.map((item) => [item.pid, item]));
+  return [...pids].map(([port, pid]) => ({
+    port,
+    pid,
+    exe: byPid.get(pid)?.exe ?? "",
+    name: byPid.get(pid)?.name ?? "",
+  }));
 }
 
 async function waitFor(
@@ -185,60 +198,62 @@ async function waitFor(
 }
 
 interface ProcessRow {
+  Id?: number;
   ProcessId?: number;
+  ProcessName?: string;
   Name?: string;
+  Path?: string;
   ExecutablePath?: string;
 }
 
-async function powershellText(script: string): Promise<string> {
-  const dir = await mkdtemp(path.join(os.tmpdir(), "yn-php-dev-"));
-  const file = path.join(dir, "query.ps1");
-  try {
-    await writeFile(file, script, "utf8");
-    const result = await run("powershell.exe", [
-      "-NoProfile",
-      "-ExecutionPolicy",
-      "Bypass",
-      "-File",
-      file,
-    ]);
-    return result.stdout.trim();
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-}
-
 async function listNamedProcesses(names: string[]): Promise<RunningProcess[]> {
-  const filter = names.map((name) => `Name = '${name}'`).join(" OR ");
-  const output = await powershellText(`
-$items = @(Get-CimInstance Win32_Process -Filter "${filter}")
-if ($items.Count -eq 0) {
-  '[]'
-} else {
-  $items | Select-Object ProcessId, Name, ExecutablePath | ConvertTo-Json -Compress
-}
-`);
-  return parseProcessList(output);
+  return queryProcesses(names, []);
 }
 
-async function processByPid(pid: number): Promise<RunningProcess | null> {
-  const output = await powershellText(`
-$item = Get-CimInstance Win32_Process -Filter "ProcessId = ${pid}" | Select-Object ProcessId, Name, ExecutablePath
-if ($null -eq $item) { 'null' } else { $item | ConvertTo-Json -Compress }
-`);
-  const rows = parseProcessList(output);
-  return rows[0] ?? null;
+async function queryProcesses(names: string[], pids: number[]): Promise<RunningProcess[]> {
+  const result = await run("powershell.exe", ["-NoProfile", "-Command", processScript(names, pids)]);
+  return parseProcessList(result.stdout);
+}
+
+function queryProcessesSync(names: string[], pids: number[]): RunningProcess[] {
+  const result = runSync("powershell.exe", ["-NoProfile", "-Command", processScript(names, pids)]);
+  return parseProcessList(result.stdout);
+}
+
+function processScript(names: string[], pids: number[]): string {
+  const nameArgs = [...new Set(names.map((name) => name.replace(/\.exe$/i, "")))].join(",");
+  const idArgs = [...new Set(pids.filter((pid) => pid > 0))].join(",");
+  const named = nameArgs
+    ? `$named = @(Get-Process -Name ${nameArgs} -ErrorAction SilentlyContinue)`
+    : "$named = @()";
+  const extra = idArgs
+    ? `$extra = @(Get-Process -Id ${idArgs} -ErrorAction SilentlyContinue)`
+    : "$extra = @()";
+  return `${named}; ${extra}; @($named + $extra) | Select-Object Id,ProcessName,Path | ConvertTo-Json -Compress`;
 }
 
 function parseProcessList(output: string): RunningProcess[] {
-  if (!output || output === "null") return [];
-  const parsed = JSON.parse(output) as ProcessRow | ProcessRow[];
+  const text = output.replace(/^\uFEFF/, "").replace(/\u0000/g, "").trim();
+  if (!text || text === "null") return [];
+  let parsed: ProcessRow | ProcessRow[];
+  try {
+    parsed = JSON.parse(text) as ProcessRow | ProcessRow[];
+  } catch {
+    return [];
+  }
   const rows = Array.isArray(parsed) ? parsed : [parsed];
-  return rows
-    .filter((row) => row.ProcessId)
-    .map((row) => ({
-      pid: Number(row.ProcessId),
-      name: row.Name ?? "",
-      exe: row.ExecutablePath ?? "",
-    }));
+  const seen = new Set<number>();
+  const processes: RunningProcess[] = [];
+  for (const row of rows) {
+    const pid = Number(row.Id ?? row.ProcessId);
+    if (!pid || seen.has(pid)) continue;
+    seen.add(pid);
+    const rawName = row.ProcessName ?? row.Name ?? "";
+    processes.push({
+      pid,
+      name: rawName.toLowerCase().endsWith(".exe") ? rawName : `${rawName}.exe`,
+      exe: row.Path ?? row.ExecutablePath ?? "",
+    });
+  }
+  return processes;
 }

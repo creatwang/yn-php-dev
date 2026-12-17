@@ -23,7 +23,15 @@ const program = new Command();
 program
   .name("php-dev")
   .description("用 Nginx 和 php-cgi 切换本地 PHP 项目")
-  .version(packageJson.version, "-v, --version", "打印版本号");
+  .version(packageJson.version, "-v, --version", "打印版本号")
+  .configureHelp({
+    styleTitle: (text: string) => pc.bold(text),
+    styleCommandText: (text: string) => pc.cyan(text),
+    styleSubcommandText: (text: string) => pc.cyan(text),
+    styleOptionText: (text: string) => pc.green(text),
+    styleArgumentText: (text: string) => pc.yellow(text),
+    styleDescriptionText: (text: string) => pc.dim(text),
+  });
 
 program.command("init").description("下载 Nginx，并继续完成项目配置").action(init);
 program

@@ -333,8 +333,8 @@ function printChecks(checks: Check[]): void {
   console.log("核对结果");
   for (const check of checks) {
     const mark = check.ok ? pc.green("通过") : pc.yellow("需修改");
-    console.log(`[${mark}] ${check.title}`);
-    for (const line of check.lines) console.log(`    ${line}`);
+    console.log(`${mark}  ${pc.bold(check.title)}`);
+    for (const line of check.lines) console.log(pc.dim(`    ${line}`));
   }
   console.log("");
 }

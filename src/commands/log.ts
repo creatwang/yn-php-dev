@@ -1,7 +1,7 @@
 import path from "node:path";
-import pc from "picocolors";
 import { loadConfig } from "../config.js";
 import { followFile } from "../follow.js";
+import { hint, title } from "../style.js";
 import { assertWindows } from "../windows.js";
 
 export async function log(): Promise<void> {
@@ -12,9 +12,9 @@ export async function log(): Promise<void> {
   }
 
   const file = path.join(config.nginxDir, "logs", "error.log");
-  console.log(pc.green("Nginx 错误日志"));
+  console.log(title("Nginx 错误日志"));
   console.log(file);
-  console.log("Ctrl+C 只停止查看，不会关闭 Nginx");
+  console.log(hint("Ctrl+C 只停止查看，不会关闭 Nginx"));
   console.log("");
 
   const follower = followFile(file, { replayLines: 40 });

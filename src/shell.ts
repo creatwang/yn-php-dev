@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 
 export interface CommandResult {
   code: number;
@@ -32,6 +32,24 @@ export function run(
       resolve({ code: code ?? 1, stdout, stderr });
     });
   });
+}
+
+export function runSync(
+  command: string,
+  args: string[],
+  cwd?: string,
+): CommandResult {
+  const result = spawnSync(command, args, {
+    cwd,
+    windowsHide: true,
+    encoding: "utf8",
+    shell: false,
+  });
+  return {
+    code: result.status ?? 1,
+    stdout: result.stdout ?? "",
+    stderr: `${result.stderr ?? ""}${result.error?.message ?? ""}`,
+  };
 }
 
 export function startDetached(

@@ -182,9 +182,9 @@ function renderDownload(received: number, total: number): void {
   if (total > 0) {
     const ratio = Math.min(1, received / total);
     const filled = Math.round(ratio * width);
-    const bar = `${"=".repeat(filled)}${"-".repeat(width - filled)}`;
+    const bar = `${pc.green("=".repeat(filled))}${pc.dim("-".repeat(width - filled))}`;
     const percent = String(Math.floor(ratio * 100)).padStart(3);
-    process.stdout.write(`\r${percent}% [${bar}]  ${formatSize(received)} / ${formatSize(total)}`);
+    process.stdout.write(`\r${pc.cyan(`${percent}%`)} [${bar}]  ${formatSize(received)} / ${formatSize(total)}`);
     return;
   }
   process.stdout.write(`\r已下载 ${formatSize(received)}`);

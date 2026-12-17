@@ -1,4 +1,4 @@
-import pc from "picocolors";
+import { good, hint, warn } from "../style.js";
 import { loadConfig } from "../config.js";
 import { stillRunning, stopManaged } from "../process.js";
 import { assertWindows } from "../windows.js";
@@ -14,12 +14,12 @@ export async function stop(): Promise<void> {
   const left = await stillRunning(config.nginxDir, config.phpCgi);
   console.log("");
   if (left.length === 0) {
-    console.log(pc.green("Nginx 和 php-cgi 已停止"));
+    console.log(good("Nginx 和 php-cgi 已停止"));
   } else {
-    console.log(pc.yellow("还有进程在运行："));
+    console.log(warn("还有进程在运行："));
     for (const item of left) {
-      console.log(`  ${item.name} PID ${item.pid}`);
+      console.log(hint(`  ${item.name} PID ${item.pid}`));
     }
   }
-  for (const note of notes) console.log(note);
+  for (const note of notes) console.log(warn(note));
 }

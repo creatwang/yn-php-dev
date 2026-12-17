@@ -1,11 +1,16 @@
 import os from "node:os";
 
-export function lanAddresses(): string[] {
-  const addresses: string[] = [];
-  for (const items of Object.values(os.networkInterfaces())) {
+export type LanAddress = {
+  name: string;
+  address: string;
+};
+
+export function lanAddresses(): LanAddress[] {
+  const addresses: LanAddress[] = [];
+  for (const [name, items] of Object.entries(os.networkInterfaces())) {
     for (const item of items ?? []) {
       if (item.family !== "IPv4" || item.internal) continue;
-      addresses.push(item.address);
+      addresses.push({ name, address: item.address });
     }
   }
   return addresses;
