@@ -19,7 +19,7 @@ pnpm add -g yn-php-dev
 | 命令 | 作用 |
 | --- | --- |
 | `php-dev create` | 第一次配置，并写入 Nginx |
-| `php-dev start` | 用上下箭头选一个项目并启动 |
+| `php-dev dev` | 用上下箭头选一个项目并启动 |
 | `php-dev stop` | 停掉本工具启动的 Nginx 和 `php-cgi.exe` |
 
 ## 用户是谁
@@ -125,7 +125,7 @@ server {
 
 规则：
 
-- 有域名时，`server_name` 用该域名。`root` 先写成项目列表的第一条，`start` 再按所选项目改写这一行。
+- 有域名时，`server_name` 用该域名。`root` 先写成项目列表的第一条，`dev` 再按所选项目改写这一行。
 - 没选域名时，`listen 80 default_server;`，`server_name _;`。这样 `http://127.0.0.1` 进这个站点。
 - PHP 请求转到 `127.0.0.1:9000`，由 `php-cgi.exe -b 127.0.0.1:9000` 执行。
 - 路径写成正斜杠。
@@ -134,10 +134,10 @@ server {
 
 没选域名时，Nginx 自带的 `server_name localhost` 也监听了 80。验证阶段要说明：IP 访问会和这份默认站点抢 80。同步时把默认站点的 `listen 80` 改成其他端口（`8088`），原来的欢迎页仍可用，只是不再占 80。改之前在核对表里写明这件事。
 
-## start
+## dev
 
 ```text
-php-dev start
+php-dev dev
 ```
 
 还没成功执行过 create 时，提示先执行 create，然后退出。
@@ -192,5 +192,5 @@ php-dev stop
 - 自动写入 `hosts`
 - 自动改项目 `.env` 的 `APP_URL`
 - 管理 Xdebug 或 PhpStorm
-- 同时用多个域名跑多个项目。第一版是一个站点，`start` 切换 `root`
+- 同时用多个域名跑多个项目。第一版是一个站点，`dev` 切换 `root`
 - 安装 Nginx 或 PHP

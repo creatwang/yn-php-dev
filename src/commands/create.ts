@@ -83,7 +83,7 @@ export async function configureAfterNginx(
   console.log(pc.green("Nginx 配置已写入。"));
   console.log(`站点文件：${path.join(nginxDir, "conf", "yn-php-dev.conf")}`);
   console.log(`访问地址：${siteUrl(host)}`);
-  console.log("启动项目：php-dev start");
+  console.log("启动项目：php-dev dev");
 }
 
 async function askNginxDir(): Promise<string> {

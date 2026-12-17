@@ -36,7 +36,7 @@ TypeScript 用来约束配置文件的结构。Node 20 自带稳定的 `fetch` �
 | 终端颜色 | `picocolors` |
 | 启动外部进程 | Node 自带的 `child_process` |
 
-`commander` 只注册 `create`、`start`、`stop`，不在这里做问答。问答集中在 `@inquirer/prompts`：路径和域名用 `input`，是否继续添加项目、是否写入 Nginx 用 `confirm`，`start` 的项目列表用 `select`。`select` 支持上下箭头和回车，Esc 取消。
+`commander` 注册子命令，不在这里做问答。问答集中在 `@inquirer/prompts`：路径和域名用 `input`，是否继续添加项目、是否写入 Nginx 用 `confirm`，`dev` 的项目列表用 `select`。`select` 支持上下箭头和回车，Esc 取消。
 
 不使用 `inquirer` 旧的大包。`@inquirer/prompts` 可以按函数单独引入。不使用 `prompts`，它的选择列表在 Windows 终端里对方向键的处理和退出没有 `@inquirer/select` 稳。
 
@@ -76,7 +76,7 @@ include yn-php-dev.conf;
 
 追加时匹配 `http { ... }` 里是否已有这一行，避免重复 include。改文件前把原文件复制为同目录下的 `.bak`，当次 `nginx -t` 失败时用备份写回。
 
-`start` 切换项目时只替换 `root` 那一行，不重写整份服务器块。替换用一行正则，限定行首可有空白、以 `root` 开头、以分号结尾。
+`dev` 切换项目时只替换 `root` 那一行，不重写整份服务器块。替换用一行正则，限定行首可有空白、以 `root` 开头、以分号结尾。
 
 `php-cgi` 的启动参数和现在的脚本一致：
 
@@ -86,7 +86,7 @@ php-cgi.exe -b 127.0.0.1:9000
 
 环境变量 `PHP_FCGI_MAX_REQUESTS=10000`。不传 `-n`，不设置 `PHPRC`，让它加载自身目录的 `php.ini`。Xdebug 因此仍按该 `php.ini` 自动生效，调试端口保持 `9003`，工具不占用这个端口。
 
-查找 `php-cgi.exe` 的顺序：`where.exe php-cgi`，然后才询问用户。用户给出的路径写入配置，之后 `start` 不再搜索 PATH。
+查找 `php-cgi.exe` 的顺序：`where.exe php-cgi`，然后才询问用户。用户给出的路径写入配置，之后 `dev` 不再搜索 PATH。
 
 ## 停止进程
 

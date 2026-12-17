@@ -28,7 +28,7 @@ program
 program.command("init").description("下载 Nginx，并继续完成项目配置").action(init);
 program.command("update").description("修改已经初始化的配置").action(update);
 program.command("create").description("配置 Nginx 目录、项目和域名").action(create);
-program.command("start").description("选择一个项目并启动，随后输出 Laravel 日志").action(start);
+program.command("dev").description("选择一个项目并启动，随后输出 Laravel 日志").action(start);
 program
   .command("queue")
   .description("包装 Laravel 的 queue 命令。运行模式和驱动都由你输入")

@@ -68,7 +68,7 @@ export async function startPhpCgi(phpCgi: string): Promise<void> {
   if (holder && samePath(holder.exe, phpCgi)) return;
   if (holder) {
     throw new Error(
-      `9000 端口已被 ${holder.name || "其他程序"} (PID ${holder.pid}) 占用。先停掉它，再执行 start。`,
+      `9000 端口已被 ${holder.name || "其他程序"} (PID ${holder.pid}) 占用。先停掉它，再执行 php-dev dev。`,
     );
   }
 

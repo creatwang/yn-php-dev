@@ -52,14 +52,11 @@ export function renderSite(host: string, publicDir: string): string {
 
 export function replaceRoot(conf: string, publicDir: string): string {
   const root = toNginxPath(publicDir);
-  const updated = conf.replace(
-    /^([ \t]*root[ \t]+).+;$/m,
-    `$1${root};`,
-  );
-  if (updated === conf) {
+  const pattern = /^([ \t]*root[ \t]+).+;/m;
+  if (!pattern.test(conf)) {
     throw new Error("yn-php-dev.conf 里没有找到 root 配置");
   }
-  return updated;
+  return conf.replace(pattern, `$1${root.replaceAll("$", "$$")};`);
 }
 
 export function defaultServerHoldsPort80(conf: string): boolean {
