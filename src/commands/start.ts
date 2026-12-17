@@ -24,6 +24,7 @@ export async function start(): Promise<void> {
   if (!project) return;
 
   const spin = spinner();
+  const restoreExit = stopOnForcedExit(config.nginxDir, config.phpCgi);
   spin.start("正在启动 Nginx 和 php-cgi");
   try {
     await updateSiteRoot(config.nginxDir, project.publicDir);
@@ -36,6 +37,9 @@ export async function start(): Promise<void> {
       throw new Error("还没有写入 Nginx 站点。请执行 php-dev create，并确认写入。");
     }
     throw error;
+  } finally {
+    restoreExit();
+    releaseTerminal();
   }
 
   const externalIp = await externalIpPromise;
@@ -47,25 +51,72 @@ export async function start(): Promise<void> {
   console.log("");
 
   const follower = followFile(logFile);
-  let stopping = false;
   await new Promise<void>(() => {
-    process.on("SIGINT", () => {
-      if (stopping) return;
-      stopping = true;
+    watchForStop(() => {
       follower.stop();
-      console.log("");
-      console.log(warn("正在停止..."));
-      try {
-        const notes = stopManagedSync(config.nginxDir, config.phpCgi);
-        for (const note of notes) console.log(warn(note));
-        console.log(good("已停止"));
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        console.error(bad(message));
-      }
-      process.exit(0);
+      shutdown(config.nginxDir, config.phpCgi);
     });
   });
+}
+
+function shutdown(nginxDir: string, phpCgi: string): void {
+  releaseTerminal();
+  console.log("");
+  console.log(warn("正在停止..."));
+  try {
+    const notes = stopManagedSync(nginxDir, phpCgi);
+    for (const note of notes) console.log(warn(note));
+    console.log(good("已停止"));
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(bad(message));
+  }
+  process.exit(0);
+}
+
+function stopOnForcedExit(nginxDir: string, phpCgi: string): () => void {
+  const original = process.exit.bind(process);
+  let used = false;
+  process.exit = ((code?: number) => {
+    if (!used) {
+      used = true;
+      releaseTerminal();
+      try {
+        stopManagedSync(nginxDir, phpCgi);
+      } catch {
+        // 退出前能停多少算多少
+      }
+    }
+    return original(code);
+  }) as typeof process.exit;
+  return () => {
+    process.exit = original;
+  };
+}
+
+function releaseTerminal(): void {
+  const input = process.stdin;
+  if (!input.isTTY || typeof input.setRawMode !== "function") return;
+  try {
+    input.setRawMode(false);
+  } catch {
+    // 终端已经不在原始输入模式
+  }
+}
+
+function watchForStop(stop: () => void): void {
+  let stopping = false;
+  const once = () => {
+    if (stopping) return;
+    stopping = true;
+    stop();
+  };
+  process.on("SIGINT", once);
+  process.stdin.on("data", (chunk: Buffer | string) => {
+    const text = typeof chunk === "string" ? chunk : chunk.toString("utf8");
+    if (text.includes("\u0003")) once();
+  });
+  process.stdin.resume();
 }
 
 async function chooseProject(projects: Project[]): Promise<Project | null> {

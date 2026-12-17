@@ -1,6 +1,6 @@
 {
   "name": "yn-php-dev",
-  "version": "0.1.11",
+  "version": "0.1.12",
   "description": "在 Windows 上用 Nginx 和 php-cgi 切换本地 PHP 项目",
   "type": "module",
   "bin": {
