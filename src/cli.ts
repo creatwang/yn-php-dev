@@ -45,7 +45,11 @@ program
     return update();
   });
 program.command("create").description("配置 Nginx 目录、项目和域名").action(create);
-program.command("dev").description("选择一个项目并启动，随后输出 Laravel 日志").action(start);
+program
+  .command("dev")
+  .description("选择一个项目并启动，随后输出 Laravel 日志")
+  .option("-p, --port <port>", "php-cgi 监听端口。默认 4523，会记住上次的值")
+  .action((options: { port?: string }) => start(options.port));
 program
   .command("queue")
   .description("包装 Laravel 的 queue 命令。运行模式和驱动都由你输入")

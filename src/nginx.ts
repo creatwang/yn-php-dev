@@ -1,6 +1,6 @@
 import { copyFile, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import type { AppConfig } from "./config.js";
+import { fastcgiPortOf, type AppConfig } from "./config.js";
 import { run } from "./shell.js";
 import { toNginxPath } from "./text.js";
 
@@ -18,7 +18,7 @@ export function siteConf(nginxDir: string): string {
   return path.join(nginxDir, "conf", siteFileName);
 }
 
-export function renderSite(host: string, publicDir: string): string {
+export function renderSite(host: string, publicDir: string, fastcgiPort: number): string {
   const listen = "listen       80 default_server;";
   const serverName = projectServerName(host);
   const root = toNginxPath(publicDir);
@@ -37,7 +37,7 @@ export function renderSite(host: string, publicDir: string): string {
     "    }",
     "",
     "    location ~ \\.php$ {",
-    "        fastcgi_pass   127.0.0.1:9000;",
+    `        fastcgi_pass   127.0.0.1:${fastcgiPort};`,
     "        fastcgi_index  index.php;",
     "        include        fastcgi.conf;",
     "    }",
@@ -57,6 +57,14 @@ export function replaceRoot(conf: string, publicDir: string): string {
     throw new Error("yn-php-dev.conf 里没有找到 root 配置");
   }
   return conf.replace(pattern, `$1${root.replaceAll("$", "$$")};`);
+}
+
+export function replaceFastcgiPass(conf: string, port: number): string {
+  const pattern = /^([ \t]*fastcgi_pass[ \t]+).+;/m;
+  if (!pattern.test(conf)) {
+    throw new Error("yn-php-dev.conf 里没有找到 fastcgi_pass 配置");
+  }
+  return conf.replace(pattern, `$1127.0.0.1:${port};`);
 }
 
 export function defaultServerHoldsPort80(conf: string): boolean {
@@ -122,7 +130,7 @@ export async function syncNginx(config: AppConfig): Promise<void> {
   if (originalSite !== null) await copyFile(siteFile, siteBackup);
 
   const main = ensureInclude(releaseLocalhost(originalMain));
-  const site = renderSite(config.host, config.projects[0].publicDir);
+  const site = renderSite(config.host, config.projects[0].publicDir, fastcgiPortOf(config));
 
   try {
     await writeFile(mainFile, normalizeNewlines(main), "utf8");
@@ -176,6 +184,12 @@ export async function updateSiteRoot(
   const file = siteConf(nginxDir);
   const current = await readFile(file, "utf8");
   await writeFile(file, replaceRoot(current, publicDir), "utf8");
+}
+
+export async function updateSiteFastcgi(nginxDir: string, port: number): Promise<void> {
+  const file = siteConf(nginxDir);
+  const current = await readFile(file, "utf8");
+  await writeFile(file, replaceFastcgiPass(current, port), "utf8");
 }
 
 function ensureInclude(conf: string): string {

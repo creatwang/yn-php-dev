@@ -17,7 +17,11 @@ export interface Listener {
   name: string;
 }
 
-const managedPorts = [80, 9000];
+const httpPort = 80;
+
+function managedPorts(fastcgiPort: number): number[] {
+  return [httpPort, fastcgiPort];
+}
 
 export function killPortCommand(pid: number): string {
   return `taskkill /PID ${pid} /T /F`;
@@ -40,24 +44,36 @@ export async function processesByExe(
   return all.filter((item) => samePath(item.exe, exePath));
 }
 
-export async function listenersOnManagedPorts(): Promise<Listener[]> {
-  const pids = await listeningPids();
+export async function listenersOnManagedPorts(fastcgiPort: number): Promise<Listener[]> {
+  const pids = await listeningPids(fastcgiPort);
   if (pids.size === 0) return [];
   const processes = await queryProcesses(["nginx.exe", "php-cgi.exe"], [...pids.values()]);
   return listenersFor(pids, processes);
 }
 
-export async function startPhpCgi(phpCgi: string): Promise<void> {
-  const listening = await listenersOnManagedPorts();
-  const holder = listening.find((item) => item.port === 9000);
+export async function startPhpCgi(phpCgi: string, port: number): Promise<void> {
+  const listening = await listenersOnManagedPorts(port);
+  const holder = listening.find((item) => item.port === port);
   if (holder && samePath(holder.exe, phpCgi)) return;
-  if (holder) {
+
+  const running = await processesByExe(phpCgi);
+  if (running.length > 0) {
+    killTreeSync(running.map((item) => item.pid));
+    const gone = await waitFor(async () => (await processesByExe(phpCgi)).length === 0, 5000);
+    if (!gone) {
+      throw new Error("php-cgi 还在运行，没法换端口。请先执行 php-dev stop。");
+    }
+  }
+
+  const after = await listenersOnManagedPorts(port);
+  const occupied = after.find((item) => item.port === port);
+  if (occupied) {
     throw new Error(
-      `9000 端口已被 ${holder.name || "其他程序"} (PID ${holder.pid}) 占用，站点起不来。\n结束进程：${killPortCommand(holder.pid)}\n然后再执行 php-dev dev。`,
+      `${port} 端口已被 ${occupied.name || "其他程序"} (PID ${occupied.pid}) 占用，站点起不来。\n结束进程：${killPortCommand(occupied.pid)}\n然后再执行 php-dev dev。`,
     );
   }
 
-  startDetached(phpCgi, ["-b", "127.0.0.1:9000"], path.dirname(phpCgi), {
+  startDetached(phpCgi, ["-b", `127.0.0.1:${port}`], path.dirname(phpCgi), {
     ...process.env,
     PHP_FCGI_MAX_REQUESTS: "10000",
   });
@@ -85,13 +101,14 @@ export async function startOrReloadNginx(nginxDir: string): Promise<void> {
 export async function stopManaged(
   nginxDir: string,
   phpCgi: string,
+  fastcgiPort: number,
 ): Promise<string[]> {
-  return stopManagedSync(nginxDir, phpCgi);
+  return stopManagedSync(nginxDir, phpCgi, fastcgiPort);
 }
 
-export function stopManagedSync(nginxDir: string, phpCgi: string): string[] {
+export function stopManagedSync(nginxDir: string, phpCgi: string, fastcgiPort: number): string[] {
   const exe = nginxExe(nginxDir);
-  const listening = listeningPidsSync();
+  const listening = listeningPidsSync(fastcgiPort);
   const processes = queryProcessesSync(["nginx.exe", "php-cgi.exe"], [...listening.values()]);
   const byPid = new Map(processes.map((item) => [item.pid, item]));
   const targets = new Set<number>();
@@ -158,22 +175,23 @@ function nginxPidFile(nginxDir: string): number[] {
   return Number.isInteger(pid) && pid > 0 ? [pid] : [];
 }
 
-function listeningPidsSync(): Map<number, number> {
-  return parseListening(runSync("netstat.exe", ["-ano"]).stdout);
+function listeningPidsSync(fastcgiPort: number): Map<number, number> {
+  return parseListening(runSync("netstat.exe", ["-ano"]).stdout, fastcgiPort);
 }
 
-async function listeningPids(): Promise<Map<number, number>> {
-  return parseListening((await run("netstat.exe", ["-ano"])).stdout);
+async function listeningPids(fastcgiPort: number): Promise<Map<number, number>> {
+  return parseListening((await run("netstat.exe", ["-ano"])).stdout, fastcgiPort);
 }
 
-function parseListening(stdout: string): Map<number, number> {
+function parseListening(stdout: string, fastcgiPort: number): Map<number, number> {
+  const ports = managedPorts(fastcgiPort);
   const pids = new Map<number, number>();
   for (const line of stdout.split(/\r?\n/)) {
     const match = line.match(/^\s*TCP\s+(\S+)\s+\S+\s+LISTENING\s+(\d+)\s*$/i);
     if (!match) continue;
     const port = Number(match[1].match(/:(\d+)$/)?.[1]);
     const pid = Number(match[2]);
-    if (!managedPorts.includes(port) || pid <= 0) continue;
+    if (!ports.includes(port) || pid <= 0) continue;
     pids.set(port, pid);
   }
   return pids;

@@ -1,17 +1,23 @@
 import path from "node:path";
 import { cancel, intro, isCancel, log, select, spinner } from "@clack/prompts";
 import { lanAddresses, publicAddress } from "../address.js";
-import { loadConfig, type AppConfig, type Project } from "../config.js";
+import {
+  fastcgiPortOf,
+  httpPort,
+  loadConfig,
+  parseFastcgiPort,
+  saveConfig,
+  type AppConfig,
+  type Project,
+} from "../config.js";
 import { followFile } from "../follow.js";
-import { updateSiteRoot } from "../nginx.js";
+import { updateSiteFastcgi, updateSiteRoot } from "../nginx.js";
 import { startOrReloadNginx, startPhpCgi, stopManagedSync } from "../process.js";
 import { bad, field, fieldGap, good, hint, link, nameText, title, warn } from "../style.js";
 import { siteUrl, toNginxPath } from "../text.js";
 import { assertWindows } from "../windows.js";
 
-const httpPort = 80;
-
-export async function start(): Promise<void> {
+export async function start(portArg?: string): Promise<void> {
   assertWindows();
   const externalIpPromise = publicAddress();
   const config = await loadConfig();
@@ -19,16 +25,25 @@ export async function start(): Promise<void> {
     throw new Error("还没有配置。请先执行 php-dev create");
   }
 
+  const fastcgiPort = portArg === undefined
+    ? parseFastcgiPort(String(fastcgiPortOf(config)))
+    : parseFastcgiPort(portArg);
+  if (config.fastcgiPort !== fastcgiPort) {
+    config.fastcgiPort = fastcgiPort;
+    await saveConfig(config);
+  }
+
   intro("php-dev dev");
   const project = await chooseProject(config.projects);
   if (!project) return;
 
   const spin = spinner();
-  const restoreExit = stopOnForcedExit(config.nginxDir, config.phpCgi);
+  const restoreExit = stopOnForcedExit(config.nginxDir, config.phpCgi, fastcgiPort);
   spin.start("正在启动 Nginx 和 php-cgi");
   try {
     await updateSiteRoot(config.nginxDir, project.publicDir);
-    await startPhpCgi(config.phpCgi);
+    await updateSiteFastcgi(config.nginxDir, fastcgiPort);
+    await startPhpCgi(config.phpCgi, fastcgiPort);
     await startOrReloadNginx(config.nginxDir);
     spin.stop("Nginx 和 php-cgi 已启动");
   } catch (error) {
@@ -43,7 +58,7 @@ export async function start(): Promise<void> {
   }
 
   const externalIp = await externalIpPromise;
-  printReady(config, project.name, project.publicDir, externalIp);
+  printReady(config, project.name, project.publicDir, externalIp, fastcgiPort);
 
   const logFile = path.join(path.dirname(project.publicDir), "storage", "logs", "laravel.log");
   console.log(field("Laravel 日志", logFile));
@@ -54,17 +69,17 @@ export async function start(): Promise<void> {
   await new Promise<void>(() => {
     watchForStop(() => {
       follower.stop();
-      shutdown(config.nginxDir, config.phpCgi);
+      shutdown(config.nginxDir, config.phpCgi, fastcgiPort);
     });
   });
 }
 
-function shutdown(nginxDir: string, phpCgi: string): void {
+function shutdown(nginxDir: string, phpCgi: string, fastcgiPort: number): void {
   releaseTerminal();
   console.log("");
   console.log(warn("正在停止..."));
   try {
-    const notes = stopManagedSync(nginxDir, phpCgi);
+    const notes = stopManagedSync(nginxDir, phpCgi, fastcgiPort);
     for (const note of notes) console.log(warn(note));
     console.log(good("已停止"));
   } catch (error) {
@@ -74,7 +89,7 @@ function shutdown(nginxDir: string, phpCgi: string): void {
   process.exit(0);
 }
 
-function stopOnForcedExit(nginxDir: string, phpCgi: string): () => void {
+function stopOnForcedExit(nginxDir: string, phpCgi: string, fastcgiPort: number): () => void {
   const original = process.exit.bind(process);
   let used = false;
   process.exit = ((code?: number) => {
@@ -82,7 +97,7 @@ function stopOnForcedExit(nginxDir: string, phpCgi: string): () => void {
       used = true;
       releaseTerminal();
       try {
-        stopManagedSync(nginxDir, phpCgi);
+        stopManagedSync(nginxDir, phpCgi, fastcgiPort);
       } catch {
         // 退出前能停多少算多少
       }
@@ -158,12 +173,14 @@ function printReady(
   name: string,
   publicDir: string,
   externalIp: string,
+  fastcgiPort: number,
 ): void {
   const lan = lanAddresses();
   const external = externalIp === "获取失败" ? warn(externalIp) : link(`http://${externalIp}:${httpPort}`);
   console.log("");
   console.log(title(`启动成功  ${name}`));
   console.log(field("端口", good(String(httpPort))));
+  console.log(field("FastCGI", good(String(fastcgiPort))));
   console.log(field("虚拟域名", config.host ? link(siteUrl(config.host)) : hint("未设置")));
   printLan(lan);
   console.log(field("对外 IP", external));

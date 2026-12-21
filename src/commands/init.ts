@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { confirm, input, select } from "@inquirer/prompts";
 import pc from "picocolors";
-import { loadConfig } from "../config.js";
+import { fastcgiPortOf, loadConfig } from "../config.js";
 import { stopManaged, stopNginxUnder } from "../process.js";
 import { configureAfterNginx } from "./create.js";
 import { run } from "../shell.js";
@@ -34,7 +34,7 @@ async function resetInstalledNginx(): Promise<void> {
   const current = await loadConfig().catch(() => null);
   if (current) {
     console.log("正在停止已运行的 Nginx 和 php-cgi");
-    const notes = await stopManaged(current.nginxDir, current.phpCgi);
+    const notes = await stopManaged(current.nginxDir, current.phpCgi, fastcgiPortOf(current));
     for (const note of notes) console.log(note);
   }
   await stopNginxUnder(installRoot());

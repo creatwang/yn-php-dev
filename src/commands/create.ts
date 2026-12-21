@@ -5,6 +5,8 @@ import pc from "picocolors";
 import {
   configExistsMessage,
   configPath,
+  defaultFastcgiPort,
+  fastcgiPortOf,
   loadConfig,
   saveConfig,
   type AppConfig,
@@ -46,6 +48,7 @@ export async function configureAfterNginx(
     phpCgi,
     host,
     projects,
+    fastcgiPort: options.defaults?.fastcgiPort ?? defaultFastcgiPort,
     ...(options.nginxVersion ? { nginxVersion: options.nginxVersion } : {}),
   };
   const retryCommand = options.retryCommand ?? "php-dev create";
@@ -311,9 +314,10 @@ function inspectPhp(phpCgi: string): Check {
 }
 
 async function inspectPorts(config: AppConfig): Promise<Check> {
-  const listeners = await listenersOnManagedPorts();
+  const fastcgiPort = fastcgiPortOf(config);
+  const listeners = await listenersOnManagedPorts(fastcgiPort);
   if (listeners.length === 0) {
-    return { title: "端口", ok: true, lines: ["80 和 9000 都空闲。"] };
+    return { title: "端口", ok: true, lines: [`80 和 ${fastcgiPort} 都空闲。`] };
   }
 
   const lines: string[] = [];
