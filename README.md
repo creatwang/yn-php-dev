@@ -100,7 +100,7 @@ php-dev stop
 
 ## 队列
 
-只支持 Laravel。队列名从项目代码里的 `onQueue('...')` 扫出来，并带上 `default`。
+只支持 Laravel。队列名从项目代码里的 `onQueue(...)` 扫出来，并带上 `default`。字符串会直接收录；`JobEnum::PROCESS_CREATE_SUB`、`ImportTaskService::IMPORT_QUEUE` 这类类常量会先解析成实际队列名。
 
 ```powershell
 php-dev queue work redis
