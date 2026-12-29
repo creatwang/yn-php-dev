@@ -4,7 +4,7 @@
   "description": "在 Windows 上用 Nginx 和 php-cgi 切换本地 PHP 项目",
   "type": "module",
   "bin": {
-    "php-dev": "./dist/cli.js"
+    "pdev": "./dist/cli.js"
   },
   "files": [
     "dist",

@@ -21,10 +21,10 @@ export async function queue(modeArg?: string, connectionArg?: string): Promise<v
   assertWindows();
   const config = await loadConfig();
   if (!config) {
-    throw new Error("还没有配置。请先执行 php-dev init");
+    throw new Error("还没有配置。请先执行 pdev init");
   }
 
-  intro("php-dev queue");
+  intro("pdev queue");
   const project = await chooseProject(config.projects);
   if (!project) return;
 

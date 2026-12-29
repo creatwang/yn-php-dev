@@ -21,10 +21,10 @@ pnpm build
 pnpm add -g .
 ```
 
-安装后可以在任意目录执行 `php-dev`。查看版本：
+安装后可以在任意目录执行 `pdev`。查看版本：
 
 ```powershell
-php-dev -v
+pdev -v
 ```
 
 ## 初始化
@@ -32,7 +32,7 @@ php-dev -v
 没有现成的 Nginx 时用这个命令。它会先停掉工具启动的 Nginx 和 `php-cgi`，删掉以前下载的 Nginx 目录，再用上下键选择一个稳定版。下载完成后直接进入项目和域名配置，不用填 Nginx 目录，也不用手写版本号。
 
 ```powershell
-php-dev init
+pdev init
 ```
 
 文件放在 `%USERPROFILE%\.yn-php-dev\nginx\nginx-版本号`。每次执行 `init` 都会重新下载。
@@ -40,8 +40,8 @@ php-dev init
 已经初始化过、想改项目、域名、PHP 路径或 Nginx 版本时：
 
 ```powershell
-php-dev update
-php-dev update -domain
+pdev update
+pdev update -domain
 ```
 
 `update -domain` 只改虚拟域名，并写进 Nginx。直接回车保持现在的域名。改完后如果 Nginx 正在运行，会重新加载配置。hosts 仍要自己改。
@@ -53,7 +53,7 @@ php-dev update -domain
 ## 配置
 
 ```powershell
-php-dev create
+pdev create
 ```
 
 按提示输入：
@@ -77,19 +77,19 @@ php-dev create
 配置保存在 `%USERPROFILE%\.yn-php-dev\config.json`。再次执行 `create` 会覆盖它。已经初始化之后，可以单独加项目，或查看本机路径：
 
 ```powershell
-php-dev add -project
-php-dev config -path
+pdev add -project
+pdev config -path
 ```
 
-`add -project` 只问备注名和 `public` 目录，追加到现有配置里。`config -path` 打印 php-dev 目录、配置文件、下载的 Nginx 目录，以及当前正在使用的 Nginx 目录。
+`add -project` 只问备注名和 `public` 目录，追加到现有配置里。`config -path` 打印 pdev 目录、配置文件、下载的 Nginx 目录，以及当前正在使用的 Nginx 目录。
 
 ## 启动和停止
 
 ```powershell
-php-dev dev
-php-dev dev -p 4523
-php-dev log
-php-dev stop
+pdev dev
+pdev dev -p 4523
+pdev log
+pdev stop
 ```
 
 `dev` 用上下箭头选择项目，把站点 `root` 改成该项目的 `public` 目录，然后启动或重新加载 Nginx，并在 `127.0.0.1:4523` 启动 `php-cgi.exe`。`-p` 或 `--port` 可以换成其他 FastCGI 端口，同时改 Nginx 的 `fastcgi_pass`。这个端口会写进配置，下次不带 `-p` 仍用上次的值。`80` 和 `9003` 不能拿来给 `php-cgi`。启动成功后留在当前窗口，打印 HTTP 端口、FastCGI 端口、虚拟域名、局域网 IP、对外 IP 和 localhost，并只跟着刷该项目的 `storage\logs\laravel.log`。按 `Ctrl+C` 会同时停掉 Nginx 和 `php-cgi.exe`。
@@ -103,8 +103,8 @@ php-dev stop
 只支持 Laravel。队列名从项目代码里的 `onQueue(...)` 扫出来，并带上 `default`。字符串会直接收录；`JobEnum::PROCESS_CREATE_SUB`、`ImportTaskService::IMPORT_QUEUE` 这类类常量会先解析成实际队列名。
 
 ```powershell
-php-dev queue work redis
-php-dev queue:listen database
+pdev queue work redis
+pdev queue:listen database
 ```
 
 运行模式和驱动都是你输入的，会原样传给 Laravel，不限制成某几个固定值。上面的 `work`、`listen`、`redis`、`database` 只是例子。省略时会再问一次，驱动输入框会带上该项目 `.env` 里的 `QUEUE_CONNECTION`，可以改掉。

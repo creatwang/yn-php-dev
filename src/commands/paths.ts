@@ -7,7 +7,7 @@ import { assertWindows } from "../windows.js";
 export async function printDevPaths(): Promise<void> {
   assertWindows();
   const home = path.join(os.homedir(), ".yn-php-dev");
-  console.log(field("php-dev 目录", home));
+  console.log(field("pdev 目录", home));
   console.log(field("配置文件", configPath()));
   console.log(field("Nginx 下载目录", path.join(home, "nginx")));
 

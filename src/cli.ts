@@ -21,7 +21,7 @@ const packageJson = JSON.parse(
 
 const program = new Command();
 program
-  .name("php-dev")
+  .name("pdev")
   .description("用 Nginx 和 php-cgi 切换本地 PHP 项目")
   .version(packageJson.version, "-v, --version", "打印版本号")
   .configureHelp({
@@ -36,12 +36,12 @@ program
 program.command("init").description("下载 Nginx，并继续完成项目配置").action(init);
 program
   .command("update")
-  .description("修改已经初始化的配置。只改域名：php-dev update -domain")
+  .description("修改已经初始化的配置。只改域名：pdev update -domain")
   .argument("[flag]")
   .allowUnknownOption()
   .action((flag?: string) => {
     if (flag === "-domain" || flag === "--domain") return updateDomain();
-    if (flag) throw new Error("用法：php-dev update 或 php-dev update -domain");
+    if (flag) throw new Error("用法：pdev update 或 pdev update -domain");
     return update();
   });
 program.command("create").description("配置 Nginx 目录、项目和域名").action(create);
@@ -60,21 +60,21 @@ program.command("log").description("输出 Nginx 错误日志").action(log);
 program.command("stop").description("停止 Nginx 和 php-cgi").action(stop);
 program
   .command("add")
-  .description("添加项目。用法：php-dev add -project")
+  .description("添加项目。用法：pdev add -project")
   .argument("[flag]")
   .allowUnknownOption()
   .action((flag?: string) => {
     if (flag === "-project" || flag === "--project") return addProject();
-    throw new Error("用法：php-dev add -project");
+    throw new Error("用法：pdev add -project");
   });
 program
   .command("config")
-  .description("打印本机路径。用法：php-dev config -path")
+  .description("打印本机路径。用法：pdev config -path")
   .argument("[flag]")
   .allowUnknownOption()
   .action((flag?: string) => {
     if (flag === "-path" || flag === "--path") return printDevPaths();
-    throw new Error("用法：php-dev config -path");
+    throw new Error("用法：pdev config -path");
   });
 
 const args = process.argv.slice(2);

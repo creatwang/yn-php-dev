@@ -15,7 +15,7 @@ export async function updateDomain(): Promise<void> {
   assertWindows();
   const current = await loadConfig();
   if (!current) {
-    throw new Error("还没有初始化配置。请先执行 php-dev init");
+    throw new Error("还没有初始化配置。请先执行 pdev init");
   }
 
   const host = cleanEntry(
@@ -58,7 +58,7 @@ export async function update(): Promise<void> {
   assertWindows();
   const current = await loadConfig();
   if (!current) {
-    throw new Error("还没有初始化配置。请先执行 php-dev init");
+    throw new Error("还没有初始化配置。请先执行 pdev init");
   }
 
   console.log(pc.yellow("将修改现有配置。项目、域名和 PHP 路径都会重新确认。"));
@@ -87,7 +87,7 @@ export async function update(): Promise<void> {
   await configureAfterNginx(nginxDir, {
     ...(nginxVersion ? { nginxVersion } : {}),
     defaults: current,
-    retryCommand: "php-dev update",
+    retryCommand: "pdev update",
   });
 }
 

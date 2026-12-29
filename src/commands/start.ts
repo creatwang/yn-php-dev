@@ -22,7 +22,7 @@ export async function start(portArg?: string): Promise<void> {
   const externalIpPromise = publicAddress();
   const config = await loadConfig();
   if (!config) {
-    throw new Error("还没有配置。请先执行 php-dev create");
+    throw new Error("还没有配置。请先执行 pdev create");
   }
 
   const fastcgiPort = portArg === undefined
@@ -33,7 +33,7 @@ export async function start(portArg?: string): Promise<void> {
     await saveConfig(config);
   }
 
-  intro("php-dev dev");
+  intro("pdev dev");
   const project = await chooseProject(config.projects);
   if (!project) return;
 
@@ -49,7 +49,7 @@ export async function start(portArg?: string): Promise<void> {
   } catch (error) {
     spin.stop("启动失败");
     if (isMissing(error)) {
-      throw new Error("还没有写入 Nginx 站点。请执行 php-dev create，并确认写入。");
+      throw new Error("还没有写入 Nginx 站点。请执行 pdev create，并确认写入。");
     }
     throw error;
   } finally {

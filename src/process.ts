@@ -61,7 +61,7 @@ export async function startPhpCgi(phpCgi: string, port: number): Promise<void> {
     killTreeSync(running.map((item) => item.pid));
     const gone = await waitFor(async () => (await processesByExe(phpCgi)).length === 0, 5000);
     if (!gone) {
-      throw new Error("php-cgi 还在运行，没法换端口。请先执行 php-dev stop。");
+      throw new Error("php-cgi 还在运行，没法换端口。请先执行 pdev stop。");
     }
   }
 
@@ -69,7 +69,7 @@ export async function startPhpCgi(phpCgi: string, port: number): Promise<void> {
   const occupied = after.find((item) => item.port === port);
   if (occupied) {
     throw new Error(
-      `${port} 端口已被 ${occupied.name || "其他程序"} (PID ${occupied.pid}) 占用，站点起不来。\n结束进程：${killPortCommand(occupied.pid)}\n然后再执行 php-dev dev。`,
+      `${port} 端口已被 ${occupied.name || "其他程序"} (PID ${occupied.pid}) 占用，站点起不来。\n结束进程：${killPortCommand(occupied.pid)}\n然后再执行 pdev dev。`,
     );
   }
 
