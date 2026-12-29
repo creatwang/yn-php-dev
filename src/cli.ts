@@ -22,7 +22,7 @@ const packageJson = JSON.parse(
 const program = new Command();
 program
   .name("pdev")
-  .description("用 Nginx 和 php-cgi 切换本地 PHP 项目")
+  .description("用 Nginx 和 php-cgi 切换本地 PHP 项目。也可以执行 php-dev，效果相同")
   .version(packageJson.version, "-v, --version", "打印版本号")
   .configureHelp({
     styleTitle: (text: string) => pc.bold(text),

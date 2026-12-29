@@ -1,10 +1,11 @@
 {
   "name": "yn-php-dev",
-  "version": "0.1.16",
+  "version": "0.1.17",
   "description": "在 Windows 上用 Nginx 和 php-cgi 切换本地 PHP 项目",
   "type": "module",
   "bin": {
-    "pdev": "./dist/cli.js"
+    "pdev": "./dist/cli.js",
+    "php-dev": "./dist/cli.js"
   },
   "files": [
     "dist",

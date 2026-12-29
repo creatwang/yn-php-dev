@@ -21,10 +21,11 @@ pnpm build
 pnpm add -g .
 ```
 
-安装后可以在任意目录执行 `pdev`。查看版本：
+安装后可以在任意目录执行 `pdev` 或 `php-dev`，两个命令效果相同。查看版本：
 
 ```powershell
 pdev -v
+php-dev -v
 ```
 
 ## 初始化
